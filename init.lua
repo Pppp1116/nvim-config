@@ -29,6 +29,15 @@ vim.opt.laststatus = 3
 vim.opt.showmode = false
 vim.opt.winborder = 'rounded'
 vim.opt.pumheight = 8
+vim.api.nvim_create_autocmd('VimEnter', {
+  once = true,
+  desc = 'Keep jump history local to this Neovim session',
+  callback = function()
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      vim.api.nvim_win_call(win, function() vim.cmd.clearjumps() end)
+    end
+  end,
+})
 -- Neovim's built-in detection currently assigns .ll to Lifelines.
 vim.filetype.add({ extension = { ll = 'llvm' } })
 local fish = vim.fn.exepath('fish')
@@ -79,7 +88,7 @@ require('lazy').setup({
     current_line_blame_opts = { delay = 1000, virt_text_pos = 'eol' },
     current_line_blame_formatter = '  <author> · <author_time:%R> · <summary>',
   } },
-  { 'SmiteshP/nvim-navic', opts = { icons = { enabled = false }, lazy_update_context = true } },
+  { 'SmiteshP/nvim-navic', opts = { icons = { enabled = false } } },
   { 'tpope/vim-fugitive', cmd = { 'Git', 'G', 'Gdiffsplit', 'Gvdiffsplit', 'Gread', 'Gwrite' } },
   { 'mg979/vim-visual-multi', branch = 'master',
     keys = { { '<C-n>', mode = { 'n', 'x' } }, { '<C-Down>' }, { '<C-Up>' } },
@@ -92,12 +101,12 @@ require('lazy').setup({
   { 'nvim-treesitter/nvim-treesitter', lazy = false, build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
-        pattern = { 'rust', 'c', 'cpp', 'asm', 'nasm', 'llvm' },
+        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm' },
         callback = function(event)
           -- A missing parser leaves the built-in syntax highlighting intact.
           pcall(vim.treesitter.start, event.buf)
         end,
-        desc = 'Highlight Rust, C, C++, assembly and LLVM IR with Tree-sitter when installed',
+        desc = 'Highlight C, C++, assembly and LLVM IR with Tree-sitter when installed',
       })
     end },
   { 'nvim-telescope/telescope.nvim', dependencies = { 'nvim-lua/plenary.nvim' }, opts = {} },
@@ -113,12 +122,10 @@ require('lazy').setup({
     keymap = { preset = 'default', ['<CR>'] = { 'accept', 'fallback' } },
     appearance = { nerd_font_variant = 'mono' },
     fuzzy = {
-      implementation = 'prefer_rust',
-      sorts = function()
-        -- Preserve Rust Analyzer's semantic ranking before fuzzy/history scores.
-        if vim.bo.filetype == 'rust' then return { 'exact', 'sort_text', 'score', 'label' } end
-        return { 'exact', 'score', 'sort_text', 'label' }
-      end,
+      implementation = 'rust',
+      frecency = { enabled = true },
+      use_proximity = true,
+      sorts = { 'exact', 'score', 'sort_text', 'label' },
     },
     sources = {
       default = { 'lsp', 'path', 'snippets', 'buffer' },
@@ -149,8 +156,9 @@ require('lazy').setup({
         server = {
           cmd = function()
             -- Resolve from the Rust file's directory, even if Neovim was opened elsewhere.
-            local cwd = vim.fn.expand('%:p:h')
-            if cwd == '' then cwd = vim.fn.getcwd() end
+            local name = vim.api.nvim_buf_get_name(0)
+            local cwd = name ~= '' and vim.fs.dirname(name) or nil
+            if not cwd or vim.fn.isdirectory(cwd) == 0 then cwd = vim.fn.getcwd() end
             local result = vim.system({ 'rustup', 'which', 'rust-analyzer' },
               { cwd = cwd, text = true }):wait()
             local rust_analyzer = result.stdout and vim.trim(result.stdout) or ''

@@ -84,9 +84,10 @@ with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path result
 then falls back to words from the current buffer when they have no results.
 The source column distinguishes LSP suggestions from paths or buffer words.
 `Ctrl+Space` opens completion manually.
-Exact matches rank first. Rust preserves the analyzer's semantic ordering before
-fuzzy/history scores. Deprecated Rust suggestions are hidden and completion docs show
-full function signatures. Type-directed term search is disabled because the installed
+Exact matches rank first, followed by fuzzy scores that account for recent use
+and nearby words, then source ordering and labels. Deprecated Rust suggestions
+are hidden and completion docs show full function signatures. Type-directed term
+search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
 Rust auto-imports are enabled: select an LSP suggestion and accept it with `Enter`
 or `Ctrl+Y` to insert the symbol and its use statement. For an already typed
@@ -132,7 +133,8 @@ Accepting a C/C++ completion can add the header clangd identifies for that symbo
 Lua files use `lua-language-server` (`lua_ls`) from PATH for completion, diagnostics,
 and navigation of Neovim APIs.
 
-Rust, C and C++ use locally installed Tree-sitter parsers. LLVM IR (`.ll`) is
+Rust uses Neovim's built-in syntax highlighting. C and C++ use locally installed
+Tree-sitter parsers. LLVM IR (`.ll`) is
 detected as `llvm`; run `:TSInstall llvm` once for highlighting. `llvm-as` checks
 the current buffer after each save and reports errors as inline diagnostics.
 Use `:LLVMCheck` or Space lc to check edits before saving. It reads the buffer

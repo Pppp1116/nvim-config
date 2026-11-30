@@ -1,7 +1,6 @@
 local M = {}
 
 local paths = {}
-local contexts = {}
 local winbar = "%!v:lua.require'ui'.winbar()"
 local context_kinds = { [2] = true, [3] = true, [4] = true, [5] = true,
   [6] = true, [9] = true, [10] = true, [11] = true, [12] = true, [23] = true }
@@ -48,24 +47,16 @@ local function shorten_right(value, limit)
 end
 
 local function context_for(win, buf)
+  -- Navic exposes one context per buffer. An inactive split can show a different
+  -- cursor in that buffer, so show its path until the window becomes active.
+  if win ~= vim.api.nvim_get_current_win() then return '' end
   local navic = require('nvim-navic')
   if not navic.is_available(buf) then return '' end
-  local lib = require('nvim-navic.lib')
-  local tree = lib.get_tree(buf)
-  if not tree then return '' end
-  local cursor = vim.api.nvim_win_get_cursor(win)
-  local cached = contexts[win]
-  if cached and cached.buf == buf and cached.tree == tree
-    and cached.line == cursor[1] and cached.col == cursor[2] then return cached.value end
-  -- Navic caches context per buffer; set it for this window's cursor before reading it.
-  lib.update_context(buf, cursor)
   local names = {}
   for _, item in ipairs(navic.get_data(buf) or {}) do
     if context_kinds[item.kind] then names[#names + 1] = item.name:gsub('[\r\n]', ' ') end
   end
-  local value = table.concat(names, ' > ')
-  contexts[win] = { buf = buf, tree = tree, line = cursor[1], col = cursor[2], value = value }
-  return value
+  return table.concat(names, ' > ')
 end
 
 local function fit_context(value, limit)
@@ -119,16 +110,8 @@ function M.setup()
   vim.api.nvim_create_autocmd('BufDelete', {
     group = group, callback = function(event) paths[event.buf] = nil end,
   })
-  vim.api.nvim_create_autocmd('WinClosed', {
-    group = group, callback = function(event) contexts[tonumber(event.match)] = nil end,
-  })
-  vim.api.nvim_create_autocmd('LspDetach', {
-    group = group, callback = function(event)
-      if vim.b[event.buf].navic_client_id ~= event.data.client_id then return end
-      vim.b[event.buf].navic_client_id = nil
-      vim.b[event.buf].navic_client_name = nil
-      require('nvim-navic.lib').clear_buffer_data(event.buf)
-    end,
+  vim.api.nvim_create_autocmd('DirChanged', {
+    group = group, callback = function() paths = {} end,
   })
   update_window()
 end
