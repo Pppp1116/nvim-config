@@ -402,7 +402,13 @@ function M.setup()
   vim.api.nvim_create_autocmd('TermOpen', {
     group = jump_group,
     callback = function(event)
-      vim.b[event.buf].compiler_terminal_cwd = vim.fn.getcwd()
+      -- A terminal can start in a different directory from the editor.
+      -- Keep its launch directory for jumps after the shell has exited.
+      local name = vim.api.nvim_buf_get_name(event.buf)
+      local cwd = name:match('^term://(.-)//%d+:')
+      if cwd then cwd = vim.fs.normalize(cwd, { expand_env = false }) end
+      vim.b[event.buf].compiler_terminal_cwd =
+        cwd and vim.fn.isdirectory(cwd) == 1 and cwd or vim.fn.getcwd()
       vim.keymap.set('n', 'gd', M.jump_to_compiler_location,
         { buffer = event.buf, desc = 'Go to compiler source location' })
       if event.buf == vim.api.nvim_get_current_buf() then vim.cmd.startinsert() end
