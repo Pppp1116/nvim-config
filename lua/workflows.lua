@@ -106,7 +106,9 @@ function M.save_all()
   end
   if #failures > 0 then
     vim.notify('Could not save:\n' .. table.concat(failures, '\n'), vim.log.levels.ERROR)
+    return false
   end
+  return true
 end
 
 local function source_location(text)
@@ -268,8 +270,7 @@ local function run_command(command, root, label)
     vim.notify('Command already running; :BuildStop cancels it', vim.log.levels.WARN)
     return
   end
-  local ok, err = pcall(M.save_all)
-  if not ok then vim.notify(tostring(err), vim.log.levels.ERROR); return end
+  if not M.save_all() then return false end
   local efm = '%f:%l:%c: %m,%f:%l: %m,' .. vim.o.errorformat
   vim.notify(label .. ': ' .. command)
   local job = { cancelled = false }
