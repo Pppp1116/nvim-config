@@ -92,14 +92,20 @@ function M.build_root(start)
 end
 
 function M.save_all()
+  local failures = {}
   for _, info in ipairs(vim.fn.getbufinfo({ bufloaded = 1, bufmodified = 1 })) do
     local bufnr = info.bufnr
     if vim.api.nvim_buf_is_loaded(bufnr) then
       local buftype = vim.bo[bufnr].buftype
-      if vim.api.nvim_buf_get_name(bufnr) ~= '' and (buftype == '' or buftype == 'acwrite') then
-        vim.api.nvim_buf_call(bufnr, function() vim.cmd.write() end)
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if name ~= '' and (buftype == '' or buftype == 'acwrite') then
+        local ok, err = pcall(vim.api.nvim_buf_call, bufnr, function() vim.cmd.write() end)
+        if not ok then failures[#failures + 1] = name .. ': ' .. tostring(err) end
       end
     end
+  end
+  if #failures > 0 then
+    vim.notify('Could not save:\n' .. table.concat(failures, '\n'), vim.log.levels.ERROR)
   end
 end
 
