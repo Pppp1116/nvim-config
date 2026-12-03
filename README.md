@@ -46,9 +46,11 @@ selection does not trigger formatting.
 | Space tt / tr | Run current LLVM lit test / repeat last lit test; in Rust files, Space tt opens testables |
 | Space bo, ]q / [q | Open quickfix, next / previous build error |
 | gd in quickfix or terminal Normal mode | Open the source line from compiler output |
-| F10, F11, F12 | Debug step over, step into, step out |
+| Space dn / di / do (also F10 / F11 / F12) | Debug step over / into / out |
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
 | Space dr / dv / dh | Debug console / variables / value under cursor |
+| Space dd (Rust) | Choose a Rust target or test to debug |
+| Space ds | Toggle a persistent variables split |
 
 ## Build and test
 
@@ -157,7 +159,11 @@ Debugging uses nvim-dap with the system `lldb-dap` for Rust, C, C++, and assembl
 Install the `lldb` package on Fedora and keep `lldb-dap` on PATH. Loading the
 debugger does not trigger downloads. Build with debug symbols (Cargo's default
 debug build or CMake Debug), set a breakpoint with Space db, then press Space dc
-and select the executable path.
+and select the executable path. In a Rust buffer with rust-analyzer attached,
+Space dd lets you select a target or test without finding the binary yourself.
+Once stopped, use Space dn / di / do to step without function keys. Space ds
+toggles a variables split while keeping focus in the source; Space dv still
+opens the floating variables view.
 
 For CMake projects, configure with `cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`.
 clangd recognizes `compile_commands.json` in `build/`; for other build directories,

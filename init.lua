@@ -319,6 +319,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
       bind('<leader>rr', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
       bind('<leader>rt', '<cmd>RustLsp testables<cr>', 'Rust tests')
       bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests')
+      bind('<leader>dd', '<cmd>RustLsp debuggables<cr>', 'Debug Rust target or test')
       bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro')
       bind('<leader>re', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
       bind('<leader>ca', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')
