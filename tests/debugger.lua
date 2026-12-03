@@ -47,16 +47,47 @@ press(' ds')
 assert(#vim.api.nvim_tabpage_list_wins(0) == count, 'variables split did not close')
 
 assert(vim.fn.maparg(' dd', 'n') == '', 'Rust target picker mapped outside the Rust buffer')
+assert(vim.fn.maparg(' dx', 'n') == '', 'Rust debug-at-cursor mapped outside the Rust buffer')
+local source = vim.fn.tempname()
+vim.fn.writefile({ 'old test' }, source)
+vim.cmd.edit(vim.fn.fnameescape(source))
 local old_lookup = vim.lsp.get_client_by_id
 vim.lsp.get_client_by_id = function()
   return { name = 'rust-analyzer', server_capabilities = {}, supports_method = function() return false end }
 end
 vim.api.nvim_exec_autocmds('LspAttach', { group = 'UserLsp', buffer = 0, data = { client_id = 1 } })
 vim.lsp.get_client_by_id = old_lookup
-local command
-vim.api.nvim_buf_create_user_command(0, 'RustLsp', function(opts) command = opts.args end, { nargs = '+' })
+local command, contents
+vim.api.nvim_buf_create_user_command(0, 'RustLsp', function(opts)
+  command = opts.args
+  contents = vim.fn.readfile(source)[1]
+end, { nargs = '+' })
+local function edit(line)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
+end
+edit('new test')
 press(' dd')
-assert(command == 'debuggables', 'Rust debug mapping did not invoke the target picker')
-print('Debugger maps and variables split passed')
+assert(command == 'debuggables' and contents == 'new test', 'Rust debug picker did not start after saving')
+edit('updated test')
+press(' dx')
+assert(command == 'debug' and contents == 'updated test', 'debug-at-cursor did not use latest saved file')
+for _, key in ipairs({ ' tt', ' rt' }) do
+  edit('run normally' .. key)
+  press(key)
+  assert(command == 'testables' and contents == 'run normally' .. key, 'normal test did not use latest saved file')
+end
+edit('write blocked')
+vim.bo.readonly = true
+local saved_notify = vim.notify
+local have_write_error = false
+vim.notify = function(msg, level)
+  if level == vim.log.levels.ERROR and msg:find(source, 1, true) then have_write_error = true end
+end
+command = nil
+for _, key in ipairs({ ' dd', ' dx', ' tt', ' rt' }) do press(key) end
+vim.notify = saved_notify
+assert(command == nil, 'Rust test/debug launched after a save failed')
+assert(have_write_error and vim.bo.modified, 'save failure was not reported or discarded buffer edits')
+vim.fn.delete(source)
+print('Debugger maps, variables split, and save-before-test passed')
 vim.cmd('qa!')
-

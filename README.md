@@ -49,7 +49,7 @@ selection does not trigger formatting.
 | Space dn / di / do (also F10 / F11 / F12) | Debug step over / into / out |
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
 | Space dr / dv / dh | Debug console / variables / value under cursor |
-| Space dd (Rust) | Choose a Rust target or test to debug |
+| Space dx / dd (Rust) | Debug test or target at cursor / choose a target |
 | Space ds | Toggle a persistent variables split |
 
 ## Build and test
@@ -160,7 +160,11 @@ Install the `lldb` package on Fedora and keep `lldb-dap` on PATH. Loading the
 debugger does not trigger downloads. Build with debug symbols (Cargo's default
 debug build or CMake Debug), set a breakpoint with Space db, then press Space dc
 and select the executable path. In a Rust buffer with rust-analyzer attached,
-Space dd lets you select a target or test without finding the binary yourself.
+put the cursor in a test and press Space dx to build and debug it. When editing
+that test, use Space dx again to rebuild and debug the current version. Space dd
+opens the target picker when you want to launch a different test, and Space tt
+runs tests without a debugger. The Rust test and debug shortcuts save modified
+named files first and do not start if a write fails.
 Once stopped, use Space dn / di / do to step without function keys. Space ds
 toggles a variables split while keeping focus in the source; Space dv still
 opens the floating variables view.
