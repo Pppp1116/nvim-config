@@ -146,6 +146,9 @@ require('lazy').setup({
       -- Keep LSP suggestions first; fall back to words already in the buffer
       -- when rust-analyzer has no result for an incomplete expression.
       per_filetype = { rust = { 'lsp', 'path', 'buffer' } },
+      providers = {
+        lsp = { override = { execute = require('rust_parentheses').complete } },
+      },
     },
     completion = {
       -- Auto-import edits arrive during completionItem/resolve. Allow busy
