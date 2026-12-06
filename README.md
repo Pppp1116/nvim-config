@@ -159,9 +159,9 @@ Accepting a C/C++ completion can add the header clangd identifies for that symbo
 Lua files use `lua-language-server` (`lua_ls`) from PATH for completion, diagnostics,
 and navigation of Neovim APIs.
 
-Rust uses Neovim's built-in syntax highlighting and a Tree-sitter parser for
-structural navigation and editing. C and C++ use locally installed Tree-sitter
-parsers for highlighting as well. LLVM IR (`.ll`) is detected as `llvm`.
+Rust uses Tree-sitter for syntax highlighting and structural editing, alongside
+rust-analyzer's semantic highlighting. C and C++ also use locally installed
+Tree-sitter parsers for highlighting. LLVM IR (`.ll`) is detected as `llvm`.
 `llvm-as` checks the current buffer after each save and reports inline diagnostics.
 Use `:LLVMCheck` or Space lc to check edits before saving. It reads the buffer
 through standard input and creates no bitcode file. Install `llvm-as` for these checks.

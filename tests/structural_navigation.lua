@@ -29,8 +29,7 @@ local ok, err = xpcall(function()
   vim.g.rustaceanvim = { server = { auto_attach = false } }
   vim.cmd.edit(temp)
   eq('rust', vim.bo.filetype)
-  eq('rust', vim.bo.syntax)
-  eq(nil, vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
+  assert(vim.treesitter.highlighter.active[api.nvim_get_current_buf()], 'Rust Tree-sitter highlighting is inactive')
   eq('catppuccin-mocha', vim.g.colors_name)
 
   local complex = 'nested: Result<Vec<(u8, u8)>, String>'
@@ -116,7 +115,6 @@ local ok, err = xpcall(function()
   eq({ 1, 9 }, api.nvim_win_get_cursor(0))
   eq('', vim.fn.maparg('f', 'n'))
   eq('', vim.fn.maparg('S', 'x'))
-  eq(nil, vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
 end, debug.traceback)
 vim.fn.delete(temp)
 if not ok then

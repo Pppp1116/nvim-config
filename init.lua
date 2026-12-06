@@ -109,12 +109,12 @@ require('lazy').setup({
   { 'nvim-treesitter/nvim-treesitter', branch = 'main', lazy = false, build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
-        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm' },
+        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust' },
         callback = function(event)
           -- A missing parser leaves the built-in syntax highlighting intact.
           pcall(vim.treesitter.start, event.buf)
         end,
-        desc = 'Highlight C, C++, assembly and LLVM IR with Tree-sitter when installed',
+        desc = 'Highlight Rust, C, C++, assembly and LLVM IR with Tree-sitter when installed',
       })
     end },
   { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main', lazy = false,

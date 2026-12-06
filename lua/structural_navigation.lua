@@ -67,7 +67,7 @@ function M.setup_textobjects()
       F = function(...)
         local parser = ts.get_parser(0)
         if not parser or not ts.query.get(parser:lang(), 'textobjects') then return {} end
-        -- Rust has no Tree-sitter highlighter to keep its tree up to date.
+        -- Refresh the tree before querying, including in buffers without a highlighter.
         parser:parse(true)
         return function_definition(...)
       end,
