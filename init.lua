@@ -335,9 +335,16 @@ vim.api.nvim_create_autocmd('LspAttach', {
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }), { bufnr = event.buf })
     end, 'Toggle type hints')
     if client and client.name == 'rust-analyzer' then
+      local function run_rust_target(command)
+        return function()
+          if require('workflows').save_all() then vim.cmd.RustLsp(command) end
+        end
+      end
       bind('<leader>rr', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
-      bind('<leader>rt', '<cmd>RustLsp testables<cr>', 'Rust tests')
-      bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests')
+      bind('<leader>rt', run_rust_target('testables'), 'Rust tests')
+      bind('<leader>tt', run_rust_target('testables'), 'Rust tests')
+      bind('<leader>dd', run_rust_target('debuggables'), 'Debug Rust target or test')
+      bind('<leader>dx', run_rust_target('debug'), 'Debug Rust test or target at cursor')
       bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro')
       bind('<leader>re', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
       bind('<leader>ca', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')

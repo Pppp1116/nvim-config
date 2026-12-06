@@ -467,6 +467,9 @@ function M.setup()
   debug_key('<F10>', 'step_over', 'Debug step over')
   debug_key('<F11>', 'step_into', 'Debug step into')
   debug_key('<F12>', 'step_out', 'Debug step out')
+  debug_key('<leader>dn', 'step_over', 'Debug next line')
+  debug_key('<leader>di', 'step_into', 'Debug step into')
+  debug_key('<leader>do', 'step_out', 'Debug step out')
   debug_key('<leader>db', 'toggle_breakpoint', 'Toggle breakpoint')
   debug_key('<leader>dc', 'continue', 'Debug start / continue')
   debug_key('<leader>dt', 'terminate', 'Terminate debugger')
@@ -476,6 +479,14 @@ function M.setup()
     widgets.centered_float(widgets.scopes)
   end, { desc = 'Debug variables / scopes' })
   map('n', '<leader>dh', function() require('dap.ui.widgets').hover() end, { desc = 'Debug value under cursor' })
+  local scopes
+  map('n', '<leader>ds', function()
+    if not scopes then
+      local widgets = require('dap.ui.widgets')
+      scopes = widgets.sidebar(widgets.scopes, nil, 'botright 36vsplit')
+    end
+    scopes.toggle()
+  end, { desc = 'Toggle debugger variables sidebar' })
 end
 
 return M
