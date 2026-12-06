@@ -176,15 +176,17 @@ require('lazy').setup({
             local name = vim.api.nvim_buf_get_name(0)
             local cwd = name ~= '' and vim.fs.dirname(name) or nil
             if not cwd or vim.fn.isdirectory(cwd) == 0 then cwd = vim.fn.getcwd() end
-            local result = vim.system({ 'rustup', 'which', 'rust-analyzer' },
-              { cwd = cwd, text = true }):wait()
-            local rust_analyzer = result.stdout and vim.trim(result.stdout) or ''
-            if result.code ~= 0 or vim.fn.executable(rust_analyzer) ~= 1 then
+            if vim.fn.executable('rustup') == 1 then
+              local result = vim.system({ 'rustup', 'which', 'rust-analyzer' },
+                { cwd = cwd, text = true }):wait()
+              local rust_analyzer = result.stdout and vim.trim(result.stdout) or ''
+              if result.code == 0 and vim.fn.executable(rust_analyzer) == 1 then
+                return { rust_analyzer }
+              end
               vim.notify('Install rust-analyzer for the project toolchain with rustup component add rust-analyzer',
                 vim.log.levels.ERROR)
-              return { 'rust-analyzer' }
             end
-            return { rust_analyzer }
+            return { 'rust-analyzer' }
           end,
           capabilities = require('blink.cmp').get_lsp_capabilities(),
           default_settings = { ['rust-analyzer'] = {
