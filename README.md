@@ -56,11 +56,11 @@ selection does not trigger formatting.
 | --- | --- |
 | Space j | Flash jump. Type part of a visible target, then press its label. |
 | Space J | Flash syntax selection. Pick a labeled node around the cursor, use `;` and `,` to expand or shrink, and press Enter to accept. |
-| ]m / [m | Next / previous function start |
-| ]M / [M | Next / previous function end |
-| ]g / [g | Next / previous parameter or argument |
-| ]o / [o | Next / previous loop |
-| ]k / [k | Next / previous conditional or match |
+| ]f / [f | Next / previous function start |
+| ]F / [F | Next / previous function end |
+| ]a / [a | Next / previous parameter or argument |
+| ]l / [l | Next / previous loop |
+| ]i / [i | Next / previous conditional or match |
 | aa / ia | Around / inside a parameter or argument. Try `daa` to delete, `cia` to change its contents, or `vaa` to select. |
 | aF / iF | Around a function definition / inside its body |
 | af / if | Around a function call / inside its argument list |
@@ -69,6 +69,9 @@ selection does not trigger formatting.
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
 Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
+Where a motion is available, its buffer-local mapping takes precedence over the
+same Neovim shortcut. Use `:next` / `:previous` for the argument list,
+`:lnext` / `:lprevious` for the location list, and `:isearch` for include search.
 Rust argument objects cover entire parameters
 and call arguments, including nested generic types. The around object includes
 the following comma when present, or the preceding comma for the last item.

@@ -78,11 +78,11 @@ end
 function M.setup_motions()
   require('nvim-treesitter-textobjects').setup({ move = { set_jumps = true } })
   local objects = {
-    { 'm', '@function.outer', 'function start', 'start' },
-    { 'M', '@function.outer', 'function end', 'end' },
-    { 'g', '@parameter.inner', 'parameter or argument', 'start' },
-    { 'o', '@loop.outer', 'loop', 'start' },
-    { 'k', '@conditional.outer', 'conditional', 'start' },
+    { 'f', '@function.outer', 'function start', 'start' },
+    { 'F', '@function.outer', 'function end', 'end' },
+    { 'a', '@parameter.inner', 'parameter or argument', 'start' },
+    { 'l', '@loop.outer', 'loop', 'start' },
+    { 'i', '@conditional.outer', 'conditional', 'start' },
   }
   vim.api.nvim_create_autocmd('FileType', {
     pattern = { 'c', 'cpp', 'lua', 'rust' },
@@ -96,7 +96,7 @@ function M.setup_motions()
       local undo = { vim.b[event.buf].undo_ftplugin or '' }
       for _, object in ipairs(objects) do
         local suffix, capture, description, edge = unpack(object)
-        if suffix == 'g' and event.match == 'rust' then capture = rust_parameter end
+        if capture == '@parameter.inner' and event.match == 'rust' then capture = rust_parameter end
         if vim.tbl_contains(query.captures, capture:sub(2)) then
           for _, direction in ipairs({ { ']', 'next' }, { '[', 'previous' } }) do
             local key = direction[1] .. suffix
