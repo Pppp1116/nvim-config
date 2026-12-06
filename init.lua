@@ -98,7 +98,15 @@ require('lazy').setup({
   { 'folke/which-key.nvim', opts = {} },
   { 'nvim-mini/mini.pairs', version = false, opts = {} },
   { 'nvim-mini/mini.surround', version = false, opts = {} },
-  { 'nvim-treesitter/nvim-treesitter', lazy = false, build = ':TSUpdate',
+  { 'folke/flash.nvim',
+    opts = { modes = { char = { enabled = false }, search = { enabled = false } } },
+    keys = {
+      { '<leader>j', function() require('flash').jump() end,
+        mode = { 'n', 'x', 'o' }, desc = 'Flash jump' },
+      { '<leader>J', function() require('flash').treesitter() end,
+        mode = { 'n', 'x', 'o' }, desc = 'Flash syntax selection' },
+    } },
+  { 'nvim-treesitter/nvim-treesitter', branch = 'main', lazy = false, build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
         pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm' },
@@ -109,6 +117,12 @@ require('lazy').setup({
         desc = 'Highlight C, C++, assembly and LLVM IR with Tree-sitter when installed',
       })
     end },
+  { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main', lazy = false,
+    dependencies = { 'nvim-treesitter/nvim-treesitter' },
+    config = function() require('structural_navigation').setup_motions() end },
+  { 'nvim-mini/mini.ai', version = false,
+    dependencies = { 'nvim-treesitter/nvim-treesitter-textobjects' },
+    config = function() require('structural_navigation').setup_textobjects() end },
   { 'nvim-telescope/telescope.nvim', dependencies = { 'nvim-lua/plenary.nvim' }, opts = {} },
   { 'stevearc/oil.nvim',
     dependencies = { { 'nvim-mini/mini.icons', opts = {} } },

@@ -50,6 +50,32 @@ selection does not trigger formatting.
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
 | Space dr / dv / dh | Debug console / variables / value under cursor |
 
+## Navigation and structural editing
+
+| Key | Action |
+| --- | --- |
+| Space j | Flash jump. Type part of a visible target, then press its label. |
+| Space J | Flash syntax selection. Pick a labeled node around the cursor, use `;` and `,` to expand or shrink, and press Enter to accept. |
+| ]m / [m | Next / previous function start |
+| ]M / [M | Next / previous function end |
+| ]g / [g | Next / previous parameter or argument |
+| ]o / [o | Next / previous loop |
+| ]k / [k | Next / previous conditional or match |
+| aa / ia | Around / inside a parameter or argument. Try `daa` to delete, `cia` to change its contents, or `vaa` to select. |
+| aF / iF | Around a function definition / inside its body |
+| af / if | Around a function call / inside its argument list |
+| an / in | Around / inside the next text object. Follow with an object key, as in `vina`. |
+| al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
+
+Flash and bracket motions work in Normal, Visual and operator-pending modes.
+Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
+Rust argument objects cover entire parameters
+and call arguments, including nested generic types. The around object includes
+the following comma when present, or the preceding comma for the last item.
+`an` and `in` use mini.ai's next-object behavior. Use `Space J` for incremental
+syntax selection. See `:help MiniAi-builtin-textobjects` for the other default objects.
+`f`, `F`, `t`, `T`, `;` and `,` retain their native behavior outside Flash.
+
 ## Build and test
 
 Builds save modified named files, run asynchronously from the build root, and fill
@@ -133,10 +159,10 @@ Accepting a C/C++ completion can add the header clangd identifies for that symbo
 Lua files use `lua-language-server` (`lua_ls`) from PATH for completion, diagnostics,
 and navigation of Neovim APIs.
 
-Rust uses Neovim's built-in syntax highlighting. C and C++ use locally installed
-Tree-sitter parsers. LLVM IR (`.ll`) is
-detected as `llvm`; run `:TSInstall llvm` once for highlighting. `llvm-as` checks
-the current buffer after each save and reports errors as inline diagnostics.
+Rust uses Neovim's built-in syntax highlighting and a Tree-sitter parser for
+structural navigation and editing. C and C++ use locally installed Tree-sitter
+parsers for highlighting as well. LLVM IR (`.ll`) is detected as `llvm`.
+`llvm-as` checks the current buffer after each save and reports inline diagnostics.
 Use `:LLVMCheck` or Space lc to check edits before saving. It reads the buffer
 through standard input and creates no bitcode file. Install `llvm-as` for these checks.
 
@@ -148,7 +174,10 @@ with `cargo install asm-lsp` for assembly completion and navigation. Run
 
 ## Setup and debugging
 
-Run `:Lazy install` once to download declared plugins. Missing plugins are not
+Run `:Lazy install` once to download declared plugins and
+`:TSInstall rust c cpp asm nasm llvm` to install the parsers. Neovim includes
+the Lua parser. Reopen source buffers after installing parsers to activate the
+syntax motions. Missing plugins are not
 downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers.
