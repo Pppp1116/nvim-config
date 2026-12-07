@@ -250,6 +250,8 @@ require('lazy').setup({
 }, { install = { missing = false }, checker = { enabled = false }, change_detection = { notify = false } })
 
 local map = vim.keymap.set
+local navigation = require('navigation_history')
+navigation.setup()
 map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
 local function format_and_save_all(bufnr)
@@ -322,7 +324,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     local function bind(key, action, desc)
       map('n', key, action, { buffer = event.buf, desc = desc })
     end
-    bind('gd', vim.lsp.buf.definition, 'Go to definition')
+    bind('gd', navigation.definition, 'Go to definition')
     bind('grr', vim.lsp.buf.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
