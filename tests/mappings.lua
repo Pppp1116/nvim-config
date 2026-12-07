@@ -1,0 +1,116 @@
+local function check(condition, message)
+  assert(condition, message)
+end
+
+local function mapping(key, buf)
+  local maps = buf and vim.api.nvim_buf_get_keymap(buf, 'n') or vim.api.nvim_get_keymap('n')
+  for _, item in ipairs(maps) do
+    if item.lhs == ' ' .. key then return item end
+  end
+end
+
+local global = {
+  cf = 'Format file', xd = 'Show diagnostic', xq = 'List diagnostics',
+  xt = 'Toggle all diagnostics', gf = 'Blame current file',
+  gh = 'Blame line', gs = 'Stage hunk', gp = 'Preview hunk',
+  gd = 'Diff file against Git index', gu = 'Toggle Git signs',
+  gi = 'Toggle inline Git blame', dn = 'Debug step over',
+  di = 'Debug step into', ['do'] = 'Debug step out',
+  tt = 'Run current lit test',
+}
+for key, description in pairs(global) do
+  local item = mapping(key)
+  check(item and item.desc == description, 'missing or changed Space ' .. key)
+end
+
+local obsolete = { 'fS', 'ca', 'f', 'gB', 'hb', 'hs', 'hp', 'hd', 'ug', 'ub',
+  'd', 'q', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr' }
+for _, key in ipairs(obsolete) do
+  check(not mapping(key), 'obsolete or reserved global mapping: Space ' .. key)
+end
+
+local groups = {
+  f = 'Find', r = 'Refactor', c = 'Code', g = 'Git', x = 'Diagnostics',
+  b = 'Build and run', t = 'Tests', d = 'Debugger', u = 'Settings',
+}
+local spec = require('which-key.config').options.spec
+for _, item in ipairs(spec) do
+  local key = item[1]:match('^<leader>(.)$')
+  if key and groups[key] then
+    check(item.group == groups[key], 'wrong Which-key group for Space ' .. key)
+    groups[key] = nil
+  end
+end
+check(next(groups) == nil, 'missing Which-key group')
+
+local attach = vim.api.nvim_get_autocmds({ group = 'UserLsp', event = 'LspAttach' })[1].callback
+local original_client = vim.lsp.get_client_by_id
+local function attach_client(name)
+  local buf = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_set_current_buf(buf)
+  vim.lsp.get_client_by_id = function()
+    return { name = name, server_capabilities = {}, supports_method = function() return false end }
+  end
+  local ok, err = pcall(attach, { buf = buf, data = { client_id = 1 } })
+  vim.lsp.get_client_by_id = original_client
+  check(ok, err)
+  return buf
+end
+
+local generic = attach_client('lua_ls')
+for key, description in pairs({ fs = 'Find document symbols', fw = 'Find workspace symbols',
+  rn = 'Rename symbol', ra = 'Code action', uh = 'Toggle type hints' }) do
+  check(mapping(key, generic) and mapping(key, generic).desc == description,
+    'missing generic LSP mapping: Space ' .. key)
+end
+
+local rust = attach_client('rust-analyzer')
+for key, description in pairs({ br = 'Rust run targets', tt = 'Rust tests',
+  rm = 'Expand Rust macro', xe = 'Explain Rust error', ra = 'Rust code actions' }) do
+  check(mapping(key, rust) and mapping(key, rust).desc == description,
+    'missing Rust mapping: Space ' .. key)
+end
+
+local clang = attach_client('clangd')
+check(mapping('ch', clang) and mapping('ch', clang).desc == 'Switch C/C++ source and header',
+  'missing clangd source/header mapping')
+
+local llvm = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_set_current_buf(llvm)
+vim.bo[llvm].filetype = 'llvm'
+check(mapping('cv', llvm) and mapping('cv', llvm).desc == 'Validate LLVM IR',
+  'missing LLVM validation mapping')
+
+local function effective(buf)
+  local seen, keys = {}, {}
+  local function add(maps, scope)
+    local in_scope = {}
+    for _, item in ipairs(maps) do
+      if item.lhs:sub(1, 1) == ' ' and not (item.desc or ''):find('which-key-trigger', 1, true) then
+        check(not in_scope[item.lhs], 'duplicate ' .. scope .. ' mapping: ' .. item.lhs)
+        in_scope[item.lhs] = true
+        seen[item.lhs] = true
+      end
+    end
+  end
+  add(vim.api.nvim_get_keymap('n'), 'global')
+  add(vim.api.nvim_buf_get_keymap(buf, 'n'), 'buffer')
+  for key in pairs(seen) do keys[#keys + 1] = key end
+  table.sort(keys)
+  for index, key in ipairs(keys) do
+    for next_index = index + 1, #keys do
+      local other = keys[next_index]
+      check(other:sub(1, #key) ~= key, 'leader prefix conflict: ' .. key .. ' and ' .. other)
+    end
+  end
+  return seen
+end
+
+for _, buf in ipairs({ generic, rust, clang, llvm }) do
+  local keys = effective(buf)
+  for _, key in ipairs(obsolete) do
+    check(not keys[' ' .. key], 'obsolete or reserved mapping: Space ' .. key)
+  end
+end
+
+print('leader mappings passed')

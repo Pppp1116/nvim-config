@@ -42,12 +42,12 @@ local function check()
 end
 
 vim.api.nvim_buf_create_user_command(buf, 'LLVMCheck', check, { desc = 'Validate LLVM IR with llvm-as' })
-vim.keymap.set('n', '<leader>lc', check, { buffer = buf, desc = 'Validate LLVM IR' })
+vim.keymap.set('n', '<leader>cv', check, { buffer = buf, desc = 'Validate LLVM IR' })
 local check_autocmd = vim.api.nvim_create_autocmd('BufWritePost', {
   buffer = buf, callback = check, desc = 'Validate saved LLVM IR',
 })
 vim.b.undo_ftplugin = (vim.b.undo_ftplugin or '')
   .. (' | call nvim_del_autocmd(%d)'):format(check_autocmd)
   .. (" | call luaeval('vim.diagnostic.reset(_A[1], _A[2])', [%d, %d])"):format(ns, buf)
-  .. ' | silent! delcommand LLVMCheck | silent! nunmap <buffer> <leader>lc'
+  .. ' | silent! delcommand LLVMCheck | silent! nunmap <buffer> <leader>cv'
   .. ' | setlocal commentstring< shiftwidth< softtabstop<'

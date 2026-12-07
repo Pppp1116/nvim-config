@@ -45,26 +45,31 @@ function M.close()
 end
 
 function M.complete(source, context, item, done, apply)
-  local kind = vim.lsp.protocol.CompletionItemKind
-  local row, col = unpack(context.cursor)
-  if item.client_name == 'rust-analyzer'
-    and (item.kind == kind.Method or item.kind == kind.Function)
-    and context.line:sub(col + 1, col + 1) == ')'
-  then
-    -- Blink adjusts the edit's end using the current cursor after LSP resolve.
-    -- Crossing the outer ')' during that wait must not extend the replacement.
+  local range = item.textEdit.range
+  local first, last = range.start, range['end']
+  local restore_cursor
+  if item.client_name == 'rust-analyzer' then
+    local row, col = unpack(context.cursor)
+    -- Blink adjusts the edit using the cursor after LSP resolve. Discard edits
+    -- if their context changed, except for moving over existing closers.
     if api.nvim_get_current_buf() ~= context.bufnr or api.nvim_get_mode().mode ~= 'i' then return done() end
     local current_row, current_col = unpack(api.nvim_win_get_cursor(0))
     if current_row ~= row or api.nvim_get_current_line() ~= context.line then return done() end
     if current_col ~= col then
-      if not context.line:sub(col + 1, current_col):match('^%)+$') then return done() end
-      local edit_end = item.textEdit.range['end']
-      if edit_end.line ~= row - 1 then return done() end
-      edit_end.character = math.min(edit_end.character, col)
+      if not context.line:sub(col + 1, current_col):match('^[%)%]%}]+$') or last.line ~= row - 1 then
+        return done()
+      end
+      last.character = math.min(last.character, col)
       -- Blink expands snippets at the cursor after applying the replacement.
-      api.nvim_win_set_cursor(0, { row, col })
+      restore_cursor = context.cursor
+    end
+    if last.line == row - 1 then
+      local closer = context.line:sub(col + 1, last.character):find('[%)%]%}]')
+      if closer then last.character = col + closer - 1 end
     end
   end
+  if first.line > last.line or (first.line == last.line and first.character > last.character) then return done() end
+  if restore_cursor then api.nvim_win_set_cursor(0, restore_cursor) end
   return source:execute(context, item, done, apply)
 end
 
