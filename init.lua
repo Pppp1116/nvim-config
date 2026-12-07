@@ -268,10 +268,12 @@ local navigation = require('navigation_history')
 navigation.setup()
 map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
-local function save_all(bufnr)
+local function save_all(bufnr, from_insert_leave)
   bufnr = type(bufnr) == 'number' and bufnr or vim.api.nvim_get_current_buf()
-  -- Keep Rust formatting on its own binding so saves preserve the text as typed.
-  if vim.bo[bufnr].filetype ~= 'rust'
+  local ft = vim.bo[bufnr].filetype
+  -- Keep Rust formatting explicit and avoid rewriting C/C++ on every InsertLeave.
+  local skip_format = ft == 'rust' or (from_insert_leave and (ft == 'c' or ft == 'cpp'))
+  if not skip_format
     and #vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/formatting' }) > 0
   then
     -- Finish formatting before writing so the formatted text reaches disk.
@@ -297,10 +299,10 @@ vim.api.nvim_create_autocmd('InsertLeave', {
       if not vim.api.nvim_buf_is_loaded(buf) or vim.api.nvim_get_current_buf() ~= buf then return end
       local mode = vim.api.nvim_get_mode().mode
       if mode:match('^[sS]') or mode == '\19' then return end
-      if mode:match('^n') then save_all(buf) end
+      if mode:match('^n') then save_all(buf, true) end
     end)
   end,
-  desc = 'Save after leaving insert mode and format non-Rust files',
+  desc = 'Save on leaving insert mode; format outside Rust and C/C++',
 })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
@@ -321,9 +323,9 @@ map('n', '<leader>xt', function()
   vim.diagnostic.enable(not vim.diagnostic.is_enabled())
 end, { desc = 'Toggle all diagnostics' })
 map('n', '<leader>xq', vim.diagnostic.setloclist, { desc = 'List diagnostics' })
-map('n', '<leader>cf', function() vim.lsp.buf.format({ async = true }) end, { desc = 'Format file' })
+map('n', '<leader>cf', function() vim.lsp.buf.format({ async = false, timeout_ms = 1000 }) end, { desc = 'Format file' })
 
-vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
+vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = false,
   virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })
 require('ui').setup()
 vim.api.nvim_create_autocmd('LspAttach', {

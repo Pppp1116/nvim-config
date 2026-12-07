@@ -2,8 +2,8 @@
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
 leave insert mode. On returning to normal mode, Neovim saves modified named
-buffers and formats the current file for languages other than Rust. Use
-Space cf to format Rust explicitly. Unnamed drafts stay unsaved, and snippet
+buffers and formats the current file except in Rust, C, and C++. Use
+Space cf to format explicitly. Unnamed drafts stay unsaved, and snippet
 selection does not trigger saving or formatting.
 
 ## Shortcuts
@@ -143,12 +143,13 @@ Inline blame, when toggled on, appears after a short pause as author, relative
 date and commit summary at the end of the current line.
 `Ctrl+S` saves modified named buffers. In Rust, use Space cf to run the formatter
 separately. For other file types, `Ctrl+S` formats the current file first when a
-formatter is attached. Leaving insert mode for normal mode follows the same
-behavior. Entering snippet selection skips that action.
+formatter is attached. Leaving insert mode skips formatting C and C++ as well
+as Rust. Entering snippet selection skips the autosave action.
+Space cf formats without saving and waits up to one second per formatter.
 `:w` saves the current buffer; Space w saves modified named buffers without
 formatting. Visual Multi uses its default backslash leader; `Esc` exits multicursor mode.
-Inline diagnostics stay visible and refresh while you edit; `cargo check` diagnostics
-refresh after the save completes.
+Inline diagnostics stay visible and refresh after you leave insert mode;
+`cargo check` diagnostics refresh after the save completes.
 
 ## Language support
 
