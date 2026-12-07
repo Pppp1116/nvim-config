@@ -95,9 +95,23 @@ require('lazy').setup({
     init = function() vim.g.VM_leader = '\\' end },
   { 'mfussenegger/nvim-dap', lazy = true,
     config = function() require('workflows').setup_debugger() end },
-  { 'folke/which-key.nvim', opts = {} },
+  { 'folke/which-key.nvim', opts = { spec = {
+    { '<leader>f', group = 'Find' },
+    { '<leader>r', group = 'Refactor' },
+    { '<leader>c', group = 'Code' },
+    { '<leader>g', group = 'Git' },
+    { '<leader>x', group = 'Diagnostics' },
+    { '<leader>b', group = 'Build and run' },
+    { '<leader>t', group = 'Tests' },
+    { '<leader>d', group = 'Debugger' },
+    { '<leader>u', group = 'Settings' },
+  } } },
   { 'nvim-mini/mini.pairs', version = false, opts = {} },
-  { 'nvim-mini/mini.surround', version = false, opts = {} },
+  { 'nvim-mini/mini.surround', version = false, opts = {},
+    config = function(_, opts)
+      require('mini.surround').setup(opts)
+      require('surround_input').guard_special_keys()
+    end },
   { 'folke/flash.nvim',
     opts = { modes = { char = { enabled = false }, search = { enabled = false } } },
     keys = {
@@ -252,9 +266,12 @@ local navigation = require('navigation_history')
 navigation.setup()
 map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
-local function format_and_save_all(bufnr)
+local function save_all(bufnr)
   bufnr = type(bufnr) == 'number' and bufnr or vim.api.nvim_get_current_buf()
-  if #vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/formatting' }) > 0 then
+  -- Keep Rust formatting on its own binding so saves preserve the text as typed.
+  if vim.bo[bufnr].filetype ~= 'rust'
+    and #vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/formatting' }) > 0
+  then
     -- Finish formatting before writing so the formatted text reaches disk.
     local ok, err = pcall(vim.lsp.buf.format, { bufnr = bufnr, async = false, timeout_ms = 2000 })
     if not ok then
@@ -263,11 +280,11 @@ local function format_and_save_all(bufnr)
   end
   require('workflows').save_all()
 end
-map({ 'n', 'i' }, '<C-s>', format_and_save_all, { desc = 'Format current file and save all buffers' })
+map({ 'n', 'i' }, '<C-s>', save_all, { desc = 'Save all buffers (format non-Rust files)' })
 map('x', '<C-s>', function()
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
-  format_and_save_all()
-end, { desc = 'Format current file and save all buffers' })
+  save_all()
+end, { desc = 'Save all buffers (format non-Rust files)' })
 vim.api.nvim_create_autocmd('InsertLeave', {
   group = vim.api.nvim_create_augroup('UserFormatAndSaveOnInsertLeave', { clear = true }),
   callback = function(event)
@@ -278,10 +295,10 @@ vim.api.nvim_create_autocmd('InsertLeave', {
       if not vim.api.nvim_buf_is_loaded(buf) or vim.api.nvim_get_current_buf() ~= buf then return end
       local mode = vim.api.nvim_get_mode().mode
       if mode:match('^[sS]') or mode == '\19' then return end
-      if mode:match('^n') then format_and_save_all(buf) end
+      if mode:match('^n') then save_all(buf) end
     end)
   end,
-  desc = 'Format and save after leaving insert mode for normal mode',
+  desc = 'Save after leaving insert mode and format non-Rust files',
 })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
@@ -296,13 +313,13 @@ map('n', '<C-h>', '<C-w>h', { desc = 'Focus left split' })
 map('n', '<C-j>', '<C-w>j', { desc = 'Focus lower split' })
 map('n', '<C-k>', '<C-w>k', { desc = 'Focus upper split' })
 map('n', '<C-l>', '<C-w>l', { desc = 'Focus right split' })
-map('n', '<leader>d', vim.diagnostic.open_float, { desc = 'Show diagnostic' })
+map('n', '<leader>xd', vim.diagnostic.open_float, { desc = 'Show diagnostic' })
 local inline_diagnostic_options = { spacing = 2 }
-map('n', '<leader>ud', function()
+map('n', '<leader>xt', function()
   vim.diagnostic.enable(not vim.diagnostic.is_enabled())
 end, { desc = 'Toggle all diagnostics' })
-map('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'List diagnostics' })
-map('n', '<leader>f', function() vim.lsp.buf.format({ async = true }) end, { desc = 'Format file' })
+map('n', '<leader>xq', vim.diagnostic.setloclist, { desc = 'List diagnostics' })
+map('n', '<leader>cf', function() vim.lsp.buf.format({ async = true }) end, { desc = 'Format file' })
 
 vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
   virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })
@@ -327,20 +344,21 @@ vim.api.nvim_create_autocmd('LspAttach', {
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')
-    bind('<leader>fS', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
+    bind('<leader>fw', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
     bind('K', vim.lsp.buf.hover, 'Documentation')
     bind('<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
-    bind('<leader>ca', vim.lsp.buf.code_action, 'Code action')
-    bind('<leader>ih', function()
+    if not client or client.name ~= 'rust-analyzer' then
+      bind('<leader>ra', vim.lsp.buf.code_action, 'Code action')
+    end
+    bind('<leader>uh', function()
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }), { bufnr = event.buf })
     end, 'Toggle type hints')
     if client and client.name == 'rust-analyzer' then
-      bind('<leader>rr', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
-      bind('<leader>rt', '<cmd>RustLsp testables<cr>', 'Rust tests')
+      bind('<leader>br', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
       bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests')
       bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro')
-      bind('<leader>re', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
-      bind('<leader>ca', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')
+      bind('<leader>xe', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
+      bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')
     elseif client and client.name == 'clangd' then
       bind('<leader>ch', '<cmd>LspClangdSwitchSourceHeader<cr>', 'Switch C/C++ source and header')
     end

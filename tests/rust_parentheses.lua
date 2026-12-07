@@ -34,27 +34,40 @@ local function input(keys)
   api.nvim_input(keys)
 end
 
-local function put_cursor_before_close()
+local function put_cursor_before_close(suffix)
   local line = api.nvim_get_current_line()
-  api.nvim_win_set_cursor(0, { source_row, assert(line:find(');', 1, true)) - 1 })
+  api.nvim_win_set_cursor(0, { source_row, assert(line:find(suffix or ');', 1, true)) - 1 })
 end
 
 local function test_completion(client)
-  local function complete(label, race, expected)
+  local function complete(label, expected, opts)
+    opts = opts or {}
     api.nvim_buf_set_lines(0, 0, -1, false, source)
     api.nvim_win_set_cursor(0, { source_row, 0 })
-    put_cursor_before_close()
+    if opts.line then api.nvim_set_current_line(opts.line) end
+    put_cursor_before_close(opts.suffix)
     local col = api.nvim_win_get_cursor(0)[2]
     local moved = false
     local request = client.request
-    if race then
+    if opts.move or opts.range then
       function client:request(method, params, handler, buf)
         if method == 'completionItem/resolve' then
           local original_handler = handler
           handler = function(err, result, context, config)
-            input('<Right>')
+            if opts.move then input('<Right>') end
             vim.defer_fn(function()
               moved = api.nvim_win_get_cursor(0)[2] == col + 1
+              if opts.range then
+                -- Replay a resolved edit that includes text beyond the completion cursor.
+                result = result or {}
+                result.textEdit = {
+                  newText = 'method()$0',
+                  range = {
+                    start = { line = source_row - 1, character = col + opts.range[1] },
+                    ['end'] = { line = source_row - 1, character = col + opts.range[2] },
+                  },
+                }
+              end
               original_handler(err, result, context, config)
             end, 100)
           end
@@ -73,7 +86,7 @@ local function test_completion(client)
     local accepted = false
     assert(cmp.accept({ index = index, callback = function() accepted = true end }))
     wait_for(function() return accepted end, 'did not accept ' .. label)
-    if race then assert(moved, 'cursor did not cross the parenthesis during resolve') end
+    if opts.move then assert(moved, 'cursor did not cross the parenthesis during resolve') end
     client.request = request
     eq(expected, api.nvim_get_current_line())
     input('<Esc>')
@@ -81,9 +94,12 @@ local function test_completion(client)
     vim.snippet.stop()
   end
 
-  complete('method', false, '    outer(item.method());')
-  complete('method', true, '    outer(item.method());')
-  complete('method_arg', false, '    outer(item.method_arg(n));')
+  complete('method', '    outer(item.method());')
+  complete('method', '    outer(item.method());', { move = true })
+  complete('method_arg', '    outer(item.method_arg(n));')
+  complete('method', '    outer({item.method()});',
+    { line = '    outer({item.met});', suffix = '});', range = { -3, 1 } })
+  complete('method', source[source_row], { move = true, range = { 1, 1 } })
 end
 
 local function test_typing()
@@ -113,7 +129,6 @@ local function test_typing()
 end
 
 local function run()
-  api.nvim_del_augroup_by_name('UserFormatAndSaveOnInsertLeave')
   vim.fn.mkdir(temp .. '/src', 'p')
   vim.fn.writefile({ '[package]', 'name = "paren_test"', 'version = "0.1.0"', 'edition = "2021"' }, temp .. '/Cargo.toml')
   vim.fn.writefile(source, rust_file)
@@ -121,6 +136,21 @@ local function run()
   vim.cmd.edit(rust_file)
   local client = wait_for(function() return vim.lsp.get_clients({ bufnr = 0, name = 'rust-analyzer' })[1] end,
     'rust-analyzer did not attach', 10000)
+
+  api.nvim_buf_set_lines(0, 0, -1, false, { 'use std::io::{Read};', 'fn main() {}' })
+  api.nvim_win_set_cursor(0, { 2, 0 })
+  api.nvim_feedkeys(vim.keycode('A <Esc>'), 'xt', false)
+  wait_for(function() return not vim.bo.modified end, 'Rust buffer was not saved on InsertLeave')
+  eq('use std::io::{Read};', vim.fn.readfile(rust_file)[1])
+  api.nvim_del_augroup_by_name('UserFormatAndSaveOnInsertLeave')
+  for _, keys in ipairs({ '<C-s>', 'i<C-s><Esc>', 'v<C-s>' }) do
+    api.nvim_buf_set_lines(0, 0, -1, false, { 'use std::io::{Read};', 'fn main() { }' })
+    api.nvim_feedkeys(vim.keycode(keys), 'xt', false)
+    eq('use std::io::{Read};', vim.fn.readfile(rust_file)[1])
+    eq('fn main() { }', vim.fn.readfile(rust_file)[2])
+    assert(not vim.bo.modified, 'Ctrl+S did not save the Rust buffer')
+  end
+  api.nvim_buf_set_lines(0, 0, -1, false, source)
 
   -- A newly attached rust-analyzer may return empty results while loading Cargo metadata.
   api.nvim_win_set_cursor(0, { source_row, 0 })

@@ -1,9 +1,10 @@
 # Neovim for Rust, C, C++, Lua and assembly
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
-leave insert mode. On returning to normal mode, Neovim formats the current file
-and saves modified named buffers. Unnamed drafts stay unsaved, and snippet
-selection does not trigger formatting.
+leave insert mode. On returning to normal mode, Neovim saves modified named
+buffers and formats the current file for languages other than Rust. Use
+Space cf to format Rust explicitly. Unnamed drafts stay unsaved, and snippet
+selection does not trigger saving or formatting.
 
 ## Shortcuts
 
@@ -14,20 +15,20 @@ selection does not trigger formatting.
 | Space fg / fb | Search project / switch buffers |
 | ]b / [b | Next / previous listed buffer |
 | Space w | Save all modified named buffers |
-| Ctrl+S | Format current file, then save modified named buffers (normal, insert or visual mode) |
+| Ctrl+S | Save modified named buffers, formatting the current file first outside Rust (normal, insert or visual mode) |
 | gd / grr / K | Definition / references / documentation |
 | Ctrl+O / Ctrl+I (Normal mode) | Go back / forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
-| Space fs / fS | Document / workspace symbols |
-| Space rn / ca | Rename symbol / code action |
-| Space rr / rt | Rust run targets / tests |
-| Space rm / re | Expand Rust macro / explain Rust error |
+| Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
+| Space rn / ra | Rename symbol / code action |
+| Space br / tt (Rust) | Rust run targets / tests |
+| Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
-| Space lc (LLVM IR) | Validate current buffer with `llvm-as` |
-| Space ih | Toggle inferred type and parameter hints (enabled by default) |
-| Space f | Format current file using its language server |
-| Space d / q | Diagnostic popup / diagnostic list |
-| Space u d | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
+| Space cv (LLVM IR) | Validate current buffer with `llvm-as` |
+| Space uh | Toggle inferred type and parameter hints (enabled by default) |
+| Space cf | Format current file using its language server |
+| Space xd / xq | Diagnostic popup / diagnostic list |
+| Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
 | Ctrl+N / Ctrl+P / Ctrl+Y | Next / previous / accept completion |
@@ -37,18 +38,19 @@ selection does not trigger formatting.
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
 | Space gg / gb / gl / gc | Git status / branches / commit log / commit |
-| Space gB | Full-file Git blame view (close with `q`) |
-| Space ug | Toggle Gitsigns |
-| Space ub | Toggle concise inline Git blame for the current line (off by default) |
+| Space gf | Full-file Git blame view (close with `q`) |
+| Space gu | Toggle Gitsigns |
+| Space gi | Toggle concise inline Git blame for the current line (off by default) |
 | ]h / [h | Next / previous Git hunk |
-| Space hs / hp / hb | Stage hunk / preview hunk / blame current line |
-| Space hd | Diff the current file against the Git index with Gitsigns |
+| Space gs / gp / gh | Stage hunk / preview hunk / blame current line |
+| Space gd | Diff the current file against the Git index with Gitsigns |
 | Space bb / bc / bs | Build or repeat / set build command / stop build |
 | Space tt / tr | Run current LLVM lit test / repeat last lit test; in Rust files, Space tt opens testables |
 | Space bo, ]q / [q | Open quickfix, next / previous build error |
 | gd in quickfix or terminal Normal mode | Open the source line from compiler output |
 | F10, F11, F12 | Debug step over, step into, step out |
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
+| Space dn / di / do | Debug step over / into / out |
 | Space dr / dv / dh | Debug console / variables / value under cursor |
 
 ## Navigation and structural editing
@@ -124,7 +126,7 @@ search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
 Rust auto-imports are enabled: select an LSP suggestion and accept it with `Enter`
 or `Ctrl+Y` to insert the symbol and its use statement. For an already typed
-unresolved name, Space ca can offer an import fix.
+unresolved name, Space ra can offer an import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.
 Each source window has a top bar with its path relative to the Git root and, when
@@ -139,10 +141,11 @@ least 100 columns; branch and file type appear at 80 columns. Diagnostic counts
 include language server diagnostics and LLVM IR checks from `llvm-as`.
 Inline blame, when toggled on, appears after a short pause as author, relative
 date and commit summary at the end of the current line.
-`Ctrl+S` formats the current file through the attached language server, then saves
-modified named buffers. It still saves named buffers when no formatter is attached.
-Leaving insert mode for normal mode runs the same action; entering snippet selection
-does not. `:w` saves the current buffer; Space w saves modified named buffers without
+`Ctrl+S` saves modified named buffers. In Rust, use Space cf to run the formatter
+separately. For other file types, `Ctrl+S` formats the current file first when a
+formatter is attached. Leaving insert mode for normal mode follows the same
+behavior. Entering snippet selection skips that action.
+`:w` saves the current buffer; Space w saves modified named buffers without
 formatting. Visual Multi uses its default backslash leader; `Esc` exits multicursor mode.
 Inline diagnostics stay visible and refresh while you edit; `cargo check` diagnostics
 refresh after the save completes.
@@ -170,7 +173,7 @@ Rust uses Tree-sitter for syntax highlighting and structural editing, alongside
 rust-analyzer's semantic highlighting. C and C++ also use locally installed
 Tree-sitter parsers for highlighting. LLVM IR (`.ll`) is detected as `llvm`.
 `llvm-as` checks the current buffer after each save and reports inline diagnostics.
-Use `:LLVMCheck` or Space lc to check edits before saving. It reads the buffer
+Use `:LLVMCheck` or Space cv to check edits before saving. It reads the buffer
 through standard input and creates no bitcode file. Install `llvm-as` for these checks.
 
 Assembly files (`.s`, `.S`, `.asm`) and NASM files (`.nasm`) use Tree-sitter
@@ -189,8 +192,9 @@ downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers.
 
-Debugging uses nvim-dap with the system `lldb-dap` for Rust, C, C++, and assembly.
-Install the `lldb` package on Fedora and keep `lldb-dap` on PATH. Loading the
+Debugging uses nvim-dap with `rust-gdb` for Rust and the system `lldb-dap` for
+C, C++, and assembly. Keep `rust-gdb` and GDB on PATH for Rust; install the `lldb`
+package on Fedora and keep `lldb-dap` on PATH for the other languages. Loading the
 debugger does not trigger downloads. Build with debug symbols (Cargo's default
 debug build or CMake Debug), set a breakpoint with Space db, then press Space dc
 and select the executable path.
