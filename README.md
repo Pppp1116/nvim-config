@@ -16,6 +16,7 @@ selection does not trigger formatting.
 | Space w | Save all modified named buffers |
 | Ctrl+S | Format current file, then save modified named buffers (normal, insert or visual mode) |
 | gd / grr / K | Definition / references / documentation |
+| Ctrl+O / Ctrl+I (Normal mode) | Go back / forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fS | Document / workspace symbols |
 | Space rn / ca | Rename symbol / code action |
@@ -68,6 +69,9 @@ selection does not trigger formatting.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
+`Ctrl+O` and `Ctrl+I` follow a session history of file switches and definition
+jumps. Moving around within a file leaves that history intact. A new file
+switch or definition jump starts a new path after going back.
 Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
 Where a motion is available, its buffer-local mapping takes precedence over the
 same Neovim shortcut. Use `:next` / `:previous` for the argument list,
