@@ -63,7 +63,8 @@ require('lazy').setup({
     options = { theme = 'catppuccin-mocha', icons_enabled = false, globalstatus = true,
       component_separators = '', section_separators = '' },
     sections = {
-      lualine_a = { { 'mode', fmt = function(s) return s:sub(1, 1) end } },
+      lualine_a = { { 'mode', fmt = require('snippet_display').format_mode,
+        color = require('snippet_display').mode_color } },
       lualine_b = { { 'branch', cond = function() return vim.o.columns >= 80 end } },
       lualine_c = { { 'filename', path = 0 } },
       lualine_x = {
@@ -264,6 +265,7 @@ require('lazy').setup({
 }, { install = { missing = false }, checker = { enabled = false }, change_detection = { notify = false } })
 
 local map = vim.keymap.set
+require('snippet_display').setup()
 local navigation = require('navigation_history')
 navigation.setup()
 map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
@@ -325,8 +327,9 @@ end, { desc = 'Toggle all diagnostics' })
 map('n', '<leader>xq', vim.diagnostic.setloclist, { desc = 'List diagnostics' })
 map('n', '<leader>cf', function() vim.lsp.buf.format({ async = false, timeout_ms = 1000 }) end, { desc = 'Format file' })
 
-vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = false,
+vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
   virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })
+require('diagnostic_display').setup()
 require('ui').setup()
 vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('UserLsp', { clear = true }),

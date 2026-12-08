@@ -55,7 +55,7 @@ local ok, err = xpcall(function()
     press('<Space>w')
     assert(vim.fn.readfile(path)[1] == 'formatted', case.ft .. ': save did not write formatted text')
   end
-  assert(vim.diagnostic.config().update_in_insert == false, 'diagnostics still update in insert mode')
+  assert(vim.diagnostic.config().update_in_insert == true, 'diagnostics do not update in insert mode')
 end, debug.traceback)
 vim.fn.delete(temp, 'rf')
 if not ok then

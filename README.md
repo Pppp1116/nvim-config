@@ -28,6 +28,7 @@ selection does not trigger saving or formatting.
 | Space uh | Toggle inferred type and parameter hints (enabled by default) |
 | Space cf | Format current file using its language server |
 | Space xd / xq | Diagnostic popup / diagnostic list |
+| Space xw | Toggle warning text, signs, and underlines in the editor. Warnings stay in the diagnostic list and popup. |
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
@@ -118,7 +119,9 @@ Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
 then falls back to words from the current buffer when they have no results.
 The source column distinguishes LSP suggestions from paths or buffer words.
-`Ctrl+Space` opens completion manually.
+`Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
+highlight, and the statusline shows `SELECT` while a placeholder is selected.
+Backspace clears the selected placeholder and keeps you in Insert mode.
 Exact matches rank first, followed by fuzzy scores that account for recent use
 and nearby words, then source ordering and labels. Deprecated Rust suggestions
 are hidden and completion docs show full function signatures. Type-directed term
@@ -148,7 +151,7 @@ as Rust. Entering snippet selection skips the autosave action.
 Space cf formats without saving and waits up to one second per formatter.
 `:w` saves the current buffer; Space w saves modified named buffers without
 formatting. Visual Multi uses its default backslash leader; `Esc` exits multicursor mode.
-Inline diagnostics stay visible and refresh after you leave insert mode;
+Inline diagnostics stay visible and refresh while you type;
 `cargo check` diagnostics refresh after the save completes.
 
 ## Language support
