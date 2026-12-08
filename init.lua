@@ -4,7 +4,7 @@ vim.g.maplocalleader = ' '
 vim.opt.termguicolors = true
 vim.opt.number = true
 vim.opt.relativenumber = true
-vim.opt.signcolumn = 'yes'
+vim.opt.signcolumn = 'auto:1-9'
 vim.opt.cursorline = true
 vim.opt.mouse = 'a'
 vim.opt.clipboard = 'unnamedplus'
@@ -330,6 +330,7 @@ map('n', '<leader>cf', function() vim.lsp.buf.format({ async = false, timeout_ms
 vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
   virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })
 require('diagnostic_display').setup()
+require('mark_signs').setup()
 require('ui').setup()
 vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('UserLsp', { clear = true }),
