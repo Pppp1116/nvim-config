@@ -1,4 +1,4 @@
-# Neovim for Rust, C, C++, Lua and assembly
+# Neovim for Rust, C, C++, Lean 4, Lua and assembly
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
 leave insert mode. On returning to normal mode, Neovim saves modified named
@@ -185,6 +185,19 @@ after `:TSInstall asm nasm`; until then, Neovim's built-in syntax highlighting
 applies. Install `asm-lsp`
 with `cargo install asm-lsp` for assembly completion and navigation. Run
 `:TSUpdate` to refresh installed parsers after a plugin update.
+
+### Lean 4
+
+Install [Elan](https://lean-lang.org/install/) separately and make sure
+`lean` and `lake` are on your PATH. In Neovim run `:Lazy install lean.nvim`
+once (this config disables automatic plugin installation), then reopen a
+`.lean` file. In a Lake project, the server uses that project's `lean-toolchain`.
+
+The Infoview shows the proof goal at the cursor. In a Lean buffer use
+`Space c i` to toggle it, `:LeanGoal` to show the current goal, and
+`:LeanRestartFile` to restart processing the file. Completion uses Blink,
+and standard shortcuts such as `gd` and `Ctrl+O` still work. For symbols,
+type `\forall` followed by Space to insert `∀`.
 
 ## Setup and debugging
 

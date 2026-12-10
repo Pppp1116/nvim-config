@@ -181,6 +181,17 @@ require('lazy').setup({
     signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
     cmdline = { enabled = false },
   } },
+  { 'Julian/lean.nvim',
+    commit = 'c5ee3a933a349dbda2c33f687481745c48b0d093',
+    event = { 'BufReadPre *.lean', 'BufNewFile *.lean' },
+    dependencies = { 'saghen/blink.cmp' },
+    init = function()
+      -- Keep Space-based mappings and use the text Infoview without extra renderers.
+      vim.g.lean_config = { mappings = false, graphics = { enabled = false } }
+    end,
+    config = function()
+      vim.lsp.config('leanls', { capabilities = require('blink.cmp').get_lsp_capabilities() })
+    end },
   { 'mrcjkb/rustaceanvim', version = '8.*', lazy = false, dependencies = { 'saghen/blink.cmp' },
     init = function()
       vim.g.rustaceanvim = {
