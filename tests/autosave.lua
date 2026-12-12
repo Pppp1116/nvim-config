@@ -16,9 +16,8 @@ local ok, err = xpcall(function()
   vim.bo.readonly = true
   vim.cmd('hide edit ' .. vim.fn.fnameescape(writable))
   vim.api.nvim_feedkeys(vim.keycode('A changed<Esc>'), 'nx', false)
-  assert(vim.wait(1000, function()
-    return vim.fn.readfile(writable)[1] ~= 'original'
-  end), 'InsertLeave did not save a writable buffer after another write failed')
+  assert(vim.fn.readfile(writable)[1] == 'original' and vim.bo.modified, 'leaving Insert mode saved the file')
+  vim.api.nvim_feedkeys(vim.keycode(' w'), 'mx', false)
   assert(vim.fn.readfile(writable)[1] == vim.api.nvim_get_current_line(), 'disk and buffer differ')
   assert(vim.fn.readfile(blocked)[1] == 'original', 'read-only file was overwritten')
   assert(vim.bo[blocked_buf].modified, 'failed write discarded changes')
@@ -31,5 +30,5 @@ if not ok then
   vim.api.nvim_err_writeln(err)
   vim.cmd.cquit()
 end
-print('autosave write isolation passed')
+print('explicit save and write isolation passed')
 vim.cmd('qa!')

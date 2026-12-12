@@ -1,10 +1,9 @@
 # Neovim for Rust, C, C++, Lua and assembly
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
-leave insert mode. On returning to normal mode, Neovim saves modified named
-buffers and formats the current file except in Rust, C, and C++. Use
-Space cf to format explicitly. Unnamed drafts stay unsaved, and snippet
-selection does not trigger saving or formatting.
+return to Normal mode from Insert mode or a selected snippet placeholder.
+Use Ctrl+S to save the current buffer, Space w to save modified files,
+and Space cf to format and save the current file.
 
 ## Shortcuts
 
@@ -14,10 +13,11 @@ selection does not trigger saving or formatting.
 | Space ff | Find files by name |
 | Space fg / fb | Search project / switch buffers |
 | ]b / [b | Next / previous listed buffer |
-| Space w | Save all modified named buffers |
-| Ctrl+S | Save modified named buffers, formatting the current file first outside Rust (normal, insert or visual mode) |
+| Space w | Save all modified files |
+| Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | gd / grr / K | Definition / references / documentation |
-| Ctrl+O / Ctrl+I (Normal mode) | Go back / forward through file switches and definition jumps |
+| Ctrl+O / Ctrl+I (Normal mode) | Go back / forward in Vim’s jumplist |
+| Space o / i | Go back / forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
@@ -26,14 +26,14 @@ selection does not trigger saving or formatting.
 | Space ch (C/C++) | Switch between source and header with clangd |
 | Space cv (LLVM IR) | Validate current buffer with `llvm-as` |
 | Space uh | Toggle inferred type and parameter hints (enabled by default) |
-| Space cf | Format current file using its language server |
+| Space cf | Format and save the current file |
 | Space xd / xq | Diagnostic popup / diagnostic list |
 | Space xw | Toggle warning text, signs, and underlines in the editor. Warnings stay in the diagnostic list and popup. |
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
 | Ctrl+N / Ctrl+P / Ctrl+Y | Next / previous / accept completion |
-| Enter | Accept a selected suggestion; otherwise insert a newline |
+| Enter | Insert one newline |
 | Ctrl+h/j/k/l | Move between editor splits |
 | Esc (terminal) | Enter terminal Normal mode (press v to select output) |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
@@ -72,9 +72,9 @@ selection does not trigger saving or formatting.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
-`Ctrl+O` and `Ctrl+I` follow a session history of file switches and definition
-jumps. Moving around within a file leaves that history intact. A new file
-switch or definition jump starts a new path after going back.
+Space o and Space i follow a session history of file switches and definition
+jumps. Ctrl+O and Ctrl+I use the native jumplist. In-file motions leave the file
+history intact. A new file switch or definition jump clears its forward history.
 Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
 Where a motion is available, its buffer-local mapping takes precedence over the
 same Neovim shortcut. Use `:next` / `:previous` for the argument list,
@@ -121,15 +121,17 @@ then falls back to words from the current buffer when they have no results.
 The source column distinguishes LSP suggestions from paths or buffer words.
 `Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
 highlight, and the statusline shows `SELECT` while a placeholder is selected.
-Backspace clears the selected placeholder and keeps you in Insert mode.
+Backspace clears the selected placeholder and keeps you in Insert mode. Tab and
+Shift+Tab navigate placeholders. At the end of a placeholder, Right selects the
+next editable placeholder when there is one. Up and Down move the cursor, and
+Ctrl+N and Ctrl+P move through the completion menu.
 Exact matches rank first, followed by fuzzy scores that account for recent use
 and nearby words, then source ordering and labels. Deprecated Rust suggestions
 are hidden and completion docs show full function signatures. Type-directed term
 search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
-Rust auto-imports are enabled: select an LSP suggestion and accept it with `Enter`
-or `Ctrl+Y` to insert the symbol and its use statement. For an already typed
-unresolved name, Space ra can offer an import fix.
+Accept a Rust LSP suggestion with Ctrl+Y to insert the symbol and its use
+statement. For an unresolved name, Space ra can offer an import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.
 Each source window has a top bar with its path relative to the Git root and, when
@@ -144,13 +146,11 @@ least 100 columns; branch and file type appear at 80 columns. Diagnostic counts
 include language server diagnostics and LLVM IR checks from `llvm-as`.
 Inline blame, when toggled on, appears after a short pause as author, relative
 date and commit summary at the end of the current line.
-`Ctrl+S` saves modified named buffers. In Rust, use Space cf to run the formatter
-separately. For other file types, `Ctrl+S` formats the current file first when a
-formatter is attached. Leaving insert mode skips formatting C and C++ as well
-as Rust. Entering snippet selection skips the autosave action.
-Space cf formats without saving and waits up to one second per formatter.
-`:w` saves the current buffer; Space w saves modified named buffers without
-formatting. Visual Multi uses its default backslash leader; `Esc` exits multicursor mode.
+Ctrl+S and `:w` save the current buffer. In Oil, they open a confirmation
+for pending filesystem edits. Space w saves modified named files and leaves
+pending Oil changes for review in Oil. Space cf waits up to one second per
+formatter and saves the result. Visual Multi uses its default backslash leader.
+Esc exits multicursor mode.
 Inline diagnostics stay visible and refresh while you type;
 `cargo check` diagnostics refresh after the save completes.
 

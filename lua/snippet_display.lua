@@ -54,6 +54,21 @@ function M.setup()
   vim.keymap.set('s', '<BS>', function()
     return selecting_placeholder() and '<C-g>"_c' or '<BS>'
   end, { expr = true, desc = 'Clear snippet placeholder and keep typing' })
+  vim.keymap.set('s', 'jk', function()
+    return selecting_placeholder() and '<Esc>' or 'jk'
+  end, { expr = true, desc = 'Leave a selected snippet placeholder' })
+
+  vim.keymap.set('i', '<Right>', function()
+    if not vim.snippet.active({ direction = 1 }) then return '<Right>' end
+    -- The public snippet API includes $0 when checking for another stop.
+    -- Keep normal cursor movement after the last editable placeholder.
+    local session = vim.snippet._session
+    if not session or not session.get_dest_index or session:get_dest_index(1) == 0 then return '<Right>' end
+    local _, _, end_row, end_col = unpack(session.current_tabstop:get_range())
+    local row, col = unpack(api.nvim_win_get_cursor(0))
+    if row == end_row + 1 and col == end_col then return '<Cmd>lua vim.snippet.jump(1)<CR>' end
+    return '<Right>'
+  end, { expr = true, desc = 'Move right or select the next snippet placeholder' })
 end
 
 return M

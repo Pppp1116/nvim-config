@@ -98,7 +98,7 @@ function M.save_all()
     if vim.api.nvim_buf_is_loaded(bufnr) then
       local buftype = vim.bo[bufnr].buftype
       local name = vim.api.nvim_buf_get_name(bufnr)
-      if name ~= '' and (buftype == '' or buftype == 'acwrite') then
+      if name ~= '' and (buftype == '' or buftype == 'acwrite') and vim.bo[bufnr].filetype ~= 'oil' then
         local ok, err = pcall(vim.api.nvim_buf_call, bufnr, function() vim.cmd.write() end)
         if not ok then failures[#failures + 1] = name .. ': ' .. tostring(err) end
       end

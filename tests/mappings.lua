@@ -10,7 +10,7 @@ local function mapping(key, buf)
 end
 
 local global = {
-  cf = 'Format file', xd = 'Show diagnostic', xq = 'List diagnostics',
+  cf = 'Format and save file', xd = 'Show diagnostic', xq = 'List diagnostics',
   xt = 'Toggle all diagnostics', gf = 'Blame current file',
   gh = 'Blame line', gs = 'Stage hunk', gp = 'Preview hunk',
   gd = 'Diff file against Git index', gu = 'Toggle Git signs',

@@ -25,7 +25,6 @@ end
 local temp = vim.fn.tempname() .. '.rs'
 local ok, err = xpcall(function()
   vim.opt.clipboard = ''
-  api.nvim_del_augroup_by_name('UserFormatAndSaveOnInsertLeave')
   vim.g.rustaceanvim = { server = { auto_attach = false } }
   vim.cmd.edit(temp)
   eq('rust', vim.bo.filetype)

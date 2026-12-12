@@ -72,6 +72,38 @@ local function run()
   api.nvim_input('<BS>')
   wait_for(function() return mode_is('n') end, 'ordinary Select mode Backspace changed behavior')
   assert(api.nvim_get_current_line() == 'n(one, two)')
+
+  api.nvim_input('A<Cmd>lua vim.snippet.expand([[ join(${1:path})$0]])<CR>')
+  wait_for(function() return mode_is('s') and vim.snippet.active() end,
+    'second snippet did not select its placeholder')
+  api.nvim_input('jk')
+  wait_for(function() return mode_is('n') and not vim.snippet.active() end,
+    'jk did not return from the snippet placeholder to Normal mode')
+  assert(api.nvim_get_current_line() == 'n(one, two) join(path)', 'unexpected text: ' .. api.nvim_get_current_line())
+
+  api.nvim_input('0v2l<C-g>')
+  wait_for(function() return mode_is('s') end, 'ordinary selection did not enter Select mode')
+  api.nvim_input('jk')
+  wait_for(function() return mode_is('i') end, 'ordinary Select mode did not insert jk')
+  assert(api.nvim_get_current_line() == 'jkne, two) join(path)')
+
+  api.nvim_input('<Esc>o<Cmd>lua vim.snippet.expand([[call(${1:left}, ${2:right})$0]])<CR>')
+  wait_for(function() return mode_is('s') and vim.snippet.active() end, 'snippet did not select left')
+  api.nvim_input('value<Left><Right>')
+  wait_for(function() return mode_is('i') and vim.snippet.active() and api.nvim_win_get_cursor(0)[2] == 10 end,
+    'Right inside a placeholder did not move the cursor')
+  api.nvim_input('<Right>')
+  wait_for(function() return mode_is('s') and api.nvim_win_get_cursor(0)[2] == 12 end,
+    'Right at the end of the first placeholder did not select the next one')
+  api.nvim_input('other<Right>;')
+  wait_for(function() return mode_is('i') and not vim.snippet.active() end,
+    'Right at the last placeholder did not finish the snippet')
+  assert(api.nvim_get_current_line() == 'call(value, other);')
+
+  api.nvim_input('<Esc>o{<CR>')
+  wait_for(function() return mode_is('i') and api.nvim_buf_line_count(0) >= 4 end, 'Enter did not insert a newline')
+  assert(api.nvim_buf_line_count(0) == 4 and vim.trim(api.nvim_get_current_line()) == '}',
+    'Enter added an extra line inside paired braces')
 end
 
 local test = coroutine.create(run)
@@ -82,7 +114,7 @@ local function step()
     vim.cmd.cquit()
   end
   if coroutine.status(test) == 'dead' then
-    print('snippet placeholder display, Backspace and Tab navigation passed')
+    print('snippet placeholder display, Backspace, Tab and jk passed')
     vim.cmd('qa!')
   else
     vim.defer_fn(step, 20)

@@ -42,7 +42,9 @@ end
 local function test_completion(client)
   local function complete(label, expected, opts)
     opts = opts or {}
-    api.nvim_buf_set_lines(0, 0, -1, false, source)
+    if not vim.deep_equal(api.nvim_buf_get_lines(0, 0, -1, false), source) then
+      api.nvim_buf_set_lines(0, 0, -1, false, source)
+    end
     api.nvim_win_set_cursor(0, { source_row, 0 })
     if opts.line then api.nvim_set_current_line(opts.line) end
     put_cursor_before_close(opts.suffix)
@@ -140,17 +142,18 @@ local function run()
   api.nvim_buf_set_lines(0, 0, -1, false, { 'use std::io::{Read};', 'fn main() {}' })
   api.nvim_win_set_cursor(0, { 2, 0 })
   api.nvim_feedkeys(vim.keycode('A <Esc>'), 'xt', false)
-  wait_for(function() return not vim.bo.modified end, 'Rust buffer was not saved on InsertLeave')
-  eq('use std::io::{Read};', vim.fn.readfile(rust_file)[1])
-  api.nvim_del_augroup_by_name('UserFormatAndSaveOnInsertLeave')
+  assert(vim.bo.modified, 'leaving Insert mode saved the Rust buffer')
+  eq(source[1], vim.fn.readfile(rust_file)[1])
   for _, keys in ipairs({ '<C-s>', 'i<C-s><Esc>', 'v<C-s>' }) do
     api.nvim_buf_set_lines(0, 0, -1, false, { 'use std::io::{Read};', 'fn main() { }' })
     api.nvim_feedkeys(vim.keycode(keys), 'xt', false)
     eq('use std::io::{Read};', vim.fn.readfile(rust_file)[1])
     eq('fn main() { }', vim.fn.readfile(rust_file)[2])
     assert(not vim.bo.modified, 'Ctrl+S did not save the Rust buffer')
+    api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
   end
   api.nvim_buf_set_lines(0, 0, -1, false, source)
+  vim.cmd.update()
 
   -- A newly attached rust-analyzer may return empty results while loading Cargo metadata.
   api.nvim_win_set_cursor(0, { source_row, 0 })

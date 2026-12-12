@@ -107,7 +107,11 @@ require('lazy').setup({
     { '<leader>d', group = 'Debugger' },
     { '<leader>u', group = 'Settings' },
   } } },
-  { 'nvim-mini/mini.pairs', version = false, opts = {} },
+  { 'nvim-mini/mini.pairs', version = false, opts = { mappings = {
+    ['('] = { register = { cr = false } }, [')'] = { register = { cr = false } },
+    ['['] = { register = { cr = false } }, [']'] = { register = { cr = false } },
+    ['{'] = { register = { cr = false } }, ['}'] = { register = { cr = false } },
+  } } },
   { 'nvim-mini/mini.surround', version = false, opts = {},
     config = function(_, opts)
       require('mini.surround').setup(opts)
@@ -145,10 +149,11 @@ require('lazy').setup({
     default_file_explorer = true,
     -- File-extension and named-directory icons; Kitty bundles the symbol font.
     columns = { 'icon' },
+    keymaps = { ['<C-s>'] = false },
     view_options = { show_hidden = true },
   } },
   { 'saghen/blink.cmp', version = '1.*', opts = {
-    keymap = { preset = 'default', ['<CR>'] = { 'accept', 'fallback' } },
+    keymap = { preset = 'default', ['<Up>'] = false, ['<Down>'] = false },
     appearance = { nerd_font_variant = 'mono' },
     fuzzy = {
       implementation = 'rust',
@@ -270,42 +275,7 @@ local navigation = require('navigation_history')
 navigation.setup()
 map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
-local function save_all(bufnr, from_insert_leave)
-  bufnr = type(bufnr) == 'number' and bufnr or vim.api.nvim_get_current_buf()
-  local ft = vim.bo[bufnr].filetype
-  -- Keep Rust formatting explicit and avoid rewriting C/C++ on every InsertLeave.
-  local skip_format = ft == 'rust' or (from_insert_leave and (ft == 'c' or ft == 'cpp'))
-  if not skip_format
-    and #vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/formatting' }) > 0
-  then
-    -- Finish formatting before writing so the formatted text reaches disk.
-    local ok, err = pcall(vim.lsp.buf.format, { bufnr = bufnr, async = false, timeout_ms = 2000 })
-    if not ok then
-      vim.notify('Formatting failed; saving current text: ' .. tostring(err), vim.log.levels.WARN)
-    end
-  end
-  require('workflows').save_all()
-end
-map({ 'n', 'i' }, '<C-s>', save_all, { desc = 'Save all buffers (format non-Rust files)' })
-map('x', '<C-s>', function()
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
-  save_all()
-end, { desc = 'Save all buffers (format non-Rust files)' })
-vim.api.nvim_create_autocmd('InsertLeave', {
-  group = vim.api.nvim_create_augroup('UserFormatAndSaveOnInsertLeave', { clear = true }),
-  callback = function(event)
-    local buf = event.buf
-    -- Snippet placeholders can enter Select mode and trigger InsertLeave.
-    -- Wait for the mode transition before deciding whether to format.
-    vim.schedule(function()
-      if not vim.api.nvim_buf_is_loaded(buf) or vim.api.nvim_get_current_buf() ~= buf then return end
-      local mode = vim.api.nvim_get_mode().mode
-      if mode:match('^[sS]') or mode == '\19' then return end
-      if mode:match('^n') then save_all(buf, true) end
-    end)
-  end,
-  desc = 'Save on leaving insert mode; format outside Rust and C/C++',
-})
+map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current buffer' })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
@@ -325,7 +295,13 @@ map('n', '<leader>xt', function()
   vim.diagnostic.enable(not vim.diagnostic.is_enabled())
 end, { desc = 'Toggle all diagnostics' })
 map('n', '<leader>xq', vim.diagnostic.setloclist, { desc = 'List diagnostics' })
-map('n', '<leader>cf', function() vim.lsp.buf.format({ async = false, timeout_ms = 1000 }) end, { desc = 'Format file' })
+map('n', '<leader>cf', function()
+  local buf = vim.api.nvim_get_current_buf()
+  vim.lsp.buf.format({ bufnr = buf, async = false, timeout_ms = 1000 })
+  if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == '' and vim.api.nvim_buf_get_name(buf) ~= '' then
+    vim.api.nvim_buf_call(buf, function() vim.cmd.update() end)
+  end
+end, { desc = 'Format and save file' })
 
 vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
   virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })

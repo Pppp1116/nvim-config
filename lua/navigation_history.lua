@@ -111,9 +111,9 @@ function M.setup()
       leaving = nil
     end,
   })
-  vim.keymap.set('n', '<C-o>', function() traverse(history, forward) end,
+  vim.keymap.set('n', '<leader>o', function() traverse(history, forward) end,
     { desc = 'Go back to previous file or definition origin' })
-  vim.keymap.set('n', '<C-i>', function() traverse(forward, history) end,
+  vim.keymap.set('n', '<leader>i', function() traverse(forward, history) end,
     { desc = 'Go forward in file and definition history' })
 end
 
