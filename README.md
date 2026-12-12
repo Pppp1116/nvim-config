@@ -32,7 +32,9 @@ and Space cf to format and save the current file.
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
-| Ctrl+N / Ctrl+P / Ctrl+Y | Next / previous / accept completion |
+| Ctrl+J / Ctrl+K | Next / previous completion suggestion |
+| Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
+| Tab / Ctrl+E | Accept / dismiss completion |
 | Enter | Insert one newline |
 | Ctrl+h/j/k/l | Move between editor splits |
 | Esc (terminal) | Enter terminal Normal mode (press v to select output) |
@@ -122,15 +124,15 @@ The source column distinguishes LSP suggestions from paths or buffer words.
 `Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
 highlight, and the statusline shows `SELECT` while a placeholder is selected.
 Backspace clears the selected placeholder and keeps you in Insert mode. Tab and
-Shift+Tab navigate placeholders. At the end of a placeholder, Right selects the
-next editable placeholder when there is one. Up and Down move the cursor, and
-Ctrl+N and Ctrl+P move through the completion menu.
+Shift+Tab navigate placeholders when the completion menu is closed. At the end
+of a placeholder, Right selects the next editable placeholder when there is one.
+Up and Down move the cursor. Ctrl+N, Ctrl+P and Ctrl+Y also work for completion.
 Exact matches rank first, followed by fuzzy scores that account for recent use
 and nearby words, then source ordering and labels. Deprecated Rust suggestions
 are hidden and completion docs show full function signatures. Type-directed term
 search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
-Accept a Rust LSP suggestion with Ctrl+Y to insert the symbol and its use
+Accept a Rust LSP suggestion with Tab to insert the symbol and its use
 statement. For an unresolved name, Space ra can offer an import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.

@@ -1,4 +1,9 @@
 -- Space is the leader key. See README.md for the everyday shortcuts.
+vim.env.NVIM_LOG_FILE = '/dev/null'
+local lsp_log = vim.lsp.log
+lsp_log.set_level(lsp_log.levels.OFF)
+-- The LSP logger can open its file before checking the level.
+lsp_log._set_filename('/dev/null')
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 vim.opt.termguicolors = true
@@ -17,7 +22,7 @@ vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.splitright = true
 vim.opt.splitbelow = true
-vim.opt.scrolloff = 6
+vim.opt.scrolloff = 8
 vim.opt.wrap = false
 vim.opt.expandtab = true
 vim.opt.shiftwidth = 4
@@ -112,6 +117,7 @@ require('lazy').setup({
     ['['] = { register = { cr = false } }, [']'] = { register = { cr = false } },
     ['{'] = { register = { cr = false } }, ['}'] = { register = { cr = false } },
   } } },
+  { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
   { 'nvim-mini/mini.surround', version = false, opts = {},
     config = function(_, opts)
       require('mini.surround').setup(opts)
@@ -153,7 +159,17 @@ require('lazy').setup({
     view_options = { show_hidden = true },
   } },
   { 'saghen/blink.cmp', version = '1.*', opts = {
-    keymap = { preset = 'default', ['<Up>'] = false, ['<Down>'] = false },
+    keymap = {
+      preset = 'default',
+      ['<Up>'] = false,
+      ['<Down>'] = false,
+      ['<C-j>'] = { 'select_next', 'fallback' },
+      ['<C-k>'] = { 'select_prev', 'show_signature', 'hide_signature', 'fallback' },
+      ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
+      ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
+      ['<Tab>'] = { 'select_and_accept', 'snippet_forward', 'fallback' },
+      ['<C-e>'] = { 'cancel', 'fallback' },
+    },
     appearance = { nerd_font_variant = 'mono' },
     fuzzy = {
       implementation = 'rust',
