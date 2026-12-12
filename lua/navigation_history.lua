@@ -32,7 +32,6 @@ end
 
 function M.definition()
   local from = location()
-  local tag = vim.fn.expand('<cword>')
   vim.lsp.buf.definition({ on_list = function(result)
     if api.nvim_get_current_win() ~= from.win or not same_place(from, location()) then return end
     local items = result.items
@@ -44,19 +43,18 @@ function M.definition()
     end
     local target = items[1]
     if not target then return end
-    local buf = target.bufnr or vim.fn.bufadd(target.filename)
+    local original = target.user_data or {}
+    local uri = original.uri or original.targetUri
+      or (target.bufnr and vim.uri_from_bufnr(target.bufnr) or vim.uri_from_fname(target.filename))
+    local buf = vim.uri_to_bufnr(uri)
     local pos = { target.lnum, target.col - 1 }
     if same_place(from, { buf = buf, pos = pos }) then return end
 
-    record(from)
-    vim.cmd("normal! m'")
-    vim.fn.settagstack(from.win, { items = { {
-      tagname = tag, from = { from.buf, from.pos[1], from.pos[2] + 1, 0 },
-    } } }, 't')
-    vim.bo[buf].buflisted = true
-    api.nvim_win_set_buf(from.win, buf)
-    api.nvim_win_set_cursor(from.win, pos)
-    vim.cmd('normal! zv')
+    -- The quickfix item columns have already been converted to byte offsets.
+    local start = { line = pos[1] - 1, character = pos[2] }
+    if vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8') then
+      record(from)
+    end
   end })
 end
 

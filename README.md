@@ -1,7 +1,8 @@
 # Neovim for Rust, C, C++, Lua and assembly
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
-return to Normal mode from Insert mode or a selected snippet placeholder.
+return to Normal mode from Insert mode or a selected snippet placeholder and
+save all modified files.
 Use Ctrl+S to save the current buffer, Space w to save modified files,
 and Space cf to format and save the current file.
 
@@ -15,6 +16,8 @@ and Space cf to format and save the current file.
 | ]b / [b | Next / previous listed buffer |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
+| Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
+| Space p / P | Paste from the system clipboard after / before the cursor |
 | gd / grr / K | Definition / references / documentation |
 | Ctrl+O / Ctrl+I (Normal mode) | Go back / forward in Vim’s jumplist |
 | Space o / i | Go back / forward through file switches and definition jumps |
@@ -32,7 +35,7 @@ and Space cf to format and save the current file.
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
-| Ctrl+J / Ctrl+K | Next / previous completion suggestion |
+| Down / Up or Ctrl+J / Ctrl+K | Next / previous completion suggestion |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
 | Tab / Ctrl+E | Accept / dismiss completion |
 | Ctrl+J / Ctrl+K in Telescope | Next / previous result |
@@ -41,7 +44,7 @@ and Space cf to format and save the current file.
 | Enter in Telescope | Open the selected result |
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
-| Enter | Insert one newline with syntax-aware indentation where available |
+| Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
 | Ctrl+h/j/k/l | Move between editor splits |
 | Esc (terminal) | Enter terminal Normal mode (press v to select output) |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
@@ -92,7 +95,7 @@ and call arguments, including nested generic types. The around object includes
 the following comma when present, or the preceding comma for the last item.
 `an` and `in` use mini.ai's next-object behavior. Use `Space J` for incremental
 syntax selection. See `:help MiniAi-builtin-textobjects` for the other default objects.
-`f`, `F`, `t`, `T`, `;` and `,` retain their native behavior outside Flash.
+Flash highlights matches for `f`, `F`, `t`, and `T` on the current line.
 
 ## Build and test
 
@@ -118,10 +121,13 @@ directory, including after `cd`. In source files, `gd` goes to definition.
 
 ## Editing and completion
 
-Persistent undo is stored in Neovim's state directory across restarts. Unmodified
+Persistent undo and crash-recovery swap files live in Neovim's state directory.
+Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
-focus and terminal exit; unsaved edits are preserved. `:term` opens ready for
-typing. Press `Esc` to inspect terminal output in normal mode.
+focus and terminal exit. Use `:Term` for an interactive Fish terminal. Neovim's
+shell commands and native `:terminal` use POSIX sh. Press `Esc` to inspect
+terminal output in Normal mode. Ordinary yanks, deletes, and changes use Vim's
+internal registers.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
@@ -132,15 +138,17 @@ highlight, and the statusline shows `SELECT` while a placeholder is selected.
 Backspace clears the selected placeholder and keeps you in Insert mode. Tab
 accepts a selected suggestion or advances an active snippet. Outside a snippet,
 Tab accepts the first visible suggestion when none is selected. Shift+Tab goes
-back a placeholder. At the end of a placeholder, Right selects the next editable
-placeholder when there is one. Up and Down move the cursor.
+back a placeholder. Right moves the cursor normally. Up and Down move the cursor
+when the completion menu is closed. Blink also completes commands and arguments
+in the `:` prompt.
 Exact matches rank first, followed by fuzzy scores that account for recent use
 and nearby words, then source ordering and labels. Deprecated Rust suggestions
 are hidden and completion docs show full function signatures. Type-directed term
 search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
-Accept a Rust LSP suggestion with Tab to insert the symbol and its use
-statement. For an unresolved name, Space ra can offer an import fix.
+Accept a Rust LSP suggestion with Tab, or select it and press Enter. This inserts
+the symbol and its use statement. For an unresolved name, Space ra can offer an
+import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.
 Each source window has a top bar with its path relative to the Git root and, when
@@ -204,7 +212,8 @@ indentation when the language has an indentation query, including Rust, C, C++,
 and Lua. Other files use Neovim's filetype indentation. Missing plugins are not
 downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
-`:checkhealth vim.lsp` to troubleshoot language servers.
+`:checkhealth vim.lsp` to troubleshoot language servers. `:LspLog` opens the
+LSP error log.
 
 Debugging uses nvim-dap with `rust-gdb` for Rust and the system `lldb-dap` for
 C, C++, and assembly. Keep `rust-gdb` and GDB on PATH for Rust; install the `lldb`

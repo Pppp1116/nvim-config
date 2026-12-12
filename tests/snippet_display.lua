@@ -93,17 +93,15 @@ local function run()
   wait_for(function() return mode_is('i') and vim.snippet.active() and api.nvim_win_get_cursor(0)[2] == 10 end,
     'Right inside a placeholder did not move the cursor')
   api.nvim_input('<Right>')
-  wait_for(function() return mode_is('s') and api.nvim_win_get_cursor(0)[2] == 12 end,
-    'Right at the end of the first placeholder did not select the next one')
-  api.nvim_input('other<Right>;')
-  wait_for(function() return mode_is('i') and not vim.snippet.active() end,
-    'Right at the last placeholder did not finish the snippet')
-  assert(api.nvim_get_current_line() == 'call(value, other);')
+  wait_for(function() return mode_is('i') and api.nvim_win_get_cursor(0)[2] == 11 end,
+    'Right at the edge of a placeholder did not move one column')
+  assert(api.nvim_get_current_line() == 'call(value, right)')
 
   api.nvim_input('<Esc>o{<CR>')
-  wait_for(function() return mode_is('i') and api.nvim_buf_line_count(0) >= 4 end, 'Enter did not insert a newline')
-  assert(api.nvim_buf_line_count(0) == 4 and vim.trim(api.nvim_get_current_line()) == '}',
-    'Enter added an extra line inside paired braces')
+  wait_for(function() return mode_is('i') and api.nvim_buf_line_count(0) == 5 end, 'Enter did not expand paired braces')
+  assert(api.nvim_win_get_cursor(0)[1] == 4 and vim.trim(api.nvim_get_current_line()) == '',
+    'Enter did not leave the cursor inside the expanded pair')
+  assert(api.nvim_buf_get_lines(0, 4, 5, false)[1] == '}', 'Enter did not move the closing brace onto its own line')
 end
 
 local test = coroutine.create(run)

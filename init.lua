@@ -1,9 +1,5 @@
 -- Space is the leader key. See README.md for the everyday shortcuts.
-vim.env.NVIM_LOG_FILE = '/dev/null'
-local lsp_log = vim.lsp.log
-lsp_log.set_level(lsp_log.levels.OFF)
--- The LSP logger can open its file before checking the level.
-lsp_log._set_filename('/dev/null')
+vim.lsp.log.set_level(vim.lsp.log.levels.ERROR)
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 vim.opt.termguicolors = true
@@ -12,9 +8,12 @@ vim.opt.relativenumber = true
 vim.opt.signcolumn = 'auto:1-9'
 vim.opt.cursorline = true
 vim.opt.mouse = 'a'
-vim.opt.clipboard = 'unnamedplus'
-vim.opt.swapfile = false
+vim.opt.clipboard = ''
+vim.opt.swapfile = true
 vim.opt.undofile = true
+local swap_dir = vim.fn.stdpath('state') .. '/swap'
+vim.fn.mkdir(swap_dir, 'p', 448) -- 0700
+vim.opt.directory = { swap_dir .. '//' }
 local undo_dir = vim.fn.stdpath('state') .. '/undo'
 vim.fn.mkdir(undo_dir, 'p', 448) -- 0700
 vim.opt.undodir = undo_dir .. '//'
@@ -45,8 +44,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 -- Neovim's built-in detection currently assigns .ll to Lifelines.
 vim.filetype.add({ extension = { ll = 'llvm' } })
-local fish = vim.fn.exepath('fish')
-if fish ~= '' then vim.opt.shell = fish end
+vim.opt.shell = '/bin/sh'
 
 -- Use the user's Rust toolchain without changing the login shell.
 vim.env.PATH = vim.fn.expand('~/.cargo/bin') .. ':' .. vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
@@ -112,19 +110,15 @@ require('lazy').setup({
     { '<leader>d', group = 'Debugger' },
     { '<leader>u', group = 'Settings' },
   } } },
-  { 'nvim-mini/mini.pairs', version = false, opts = { mappings = {
-    ['('] = { register = { cr = false } }, [')'] = { register = { cr = false } },
-    ['['] = { register = { cr = false } }, [']'] = { register = { cr = false } },
-    ['{'] = { register = { cr = false } }, ['}'] = { register = { cr = false } },
-  } } },
+  { 'nvim-mini/mini.pairs', version = false, opts = {} },
   { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
   { 'nvim-mini/mini.surround', version = false, opts = {},
     config = function(_, opts)
       require('mini.surround').setup(opts)
       require('surround_input').guard_special_keys()
     end },
-  { 'folke/flash.nvim',
-    opts = { modes = { char = { enabled = false }, search = { enabled = false } } },
+  { 'folke/flash.nvim', lazy = false,
+    opts = { modes = { char = { multi_line = false }, search = { enabled = false } } },
     keys = {
       { '<leader>j', function() require('flash').jump() end,
         mode = { 'n', 'x', 'o' }, desc = 'Flash jump' },
@@ -186,8 +180,6 @@ require('lazy').setup({
   { 'saghen/blink.cmp', version = '1.*', opts = {
     keymap = {
       preset = 'default',
-      ['<Up>'] = false,
-      ['<Down>'] = false,
       ['<C-n>'] = false,
       ['<C-p>'] = false,
       ['<C-y>'] = false,
@@ -195,6 +187,7 @@ require('lazy').setup({
       ['<C-k>'] = { 'select_prev', 'fallback' },
       ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
       ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
+      ['<CR>'] = { 'accept', 'fallback' },
       ['<Tab>'] = { 'accept', 'snippet_forward', 'select_and_accept', 'fallback' },
       ['<C-e>'] = { 'cancel', 'fallback' },
     },
@@ -228,7 +221,14 @@ require('lazy').setup({
       ghost_text = { enabled = false },
     },
     signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
-    cmdline = { enabled = false },
+    cmdline = {
+      keymap = { preset = 'inherit', ['<CR>'] = false },
+      completion = {
+        list = { selection = { preselect = false, auto_insert = false } },
+        menu = { auto_show = true },
+        ghost_text = { enabled = false },
+      },
+    },
   } },
   { 'mrcjkb/rustaceanvim', version = '8.*', lazy = false, dependencies = { 'saghen/blink.cmp' },
     init = function()
@@ -317,8 +317,15 @@ local map = vim.keymap.set
 require('snippet_display').setup()
 local navigation = require('navigation_history')
 navigation.setup()
-map('i', 'jk', '<Esc>', { desc = 'Leave insert mode' })
+vim.api.nvim_create_user_command('Term', function()
+  local fish = vim.fn.exepath('fish')
+  if fish == '' then vim.cmd.terminal() else vim.cmd.terminal('exec ' .. vim.fn.shellescape(fish)) end
+end, { desc = 'Open an interactive Fish terminal' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
+map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
+map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
+map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
+map({ 'n', 'x' }, '<leader>P', '"+P', { desc = 'Paste before from system clipboard' })
 map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current buffer' })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
