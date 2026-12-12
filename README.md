@@ -35,7 +35,13 @@ and Space cf to format and save the current file.
 | Ctrl+J / Ctrl+K | Next / previous completion suggestion |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
 | Tab / Ctrl+E | Accept / dismiss completion |
-| Enter | Insert one newline |
+| Ctrl+J / Ctrl+K in Telescope | Next / previous result |
+| Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
+| Ctrl+E / Esc in Telescope | Close the picker |
+| Enter in Telescope | Open the selected result |
+| Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
+| Esc with documentation or diagnostics open | Close the popup and return to the editor |
+| Enter | Insert one newline with syntax-aware indentation where available |
 | Ctrl+h/j/k/l | Move between editor splits |
 | Esc (terminal) | Enter terminal Normal mode (press v to select output) |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
@@ -123,10 +129,11 @@ then falls back to words from the current buffer when they have no results.
 The source column distinguishes LSP suggestions from paths or buffer words.
 `Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
 highlight, and the statusline shows `SELECT` while a placeholder is selected.
-Backspace clears the selected placeholder and keeps you in Insert mode. Tab and
-Shift+Tab navigate placeholders when the completion menu is closed. At the end
-of a placeholder, Right selects the next editable placeholder when there is one.
-Up and Down move the cursor. Ctrl+N, Ctrl+P and Ctrl+Y also work for completion.
+Backspace clears the selected placeholder and keeps you in Insert mode. Tab
+accepts a selected suggestion or advances an active snippet. Outside a snippet,
+Tab accepts the first visible suggestion when none is selected. Shift+Tab goes
+back a placeholder. At the end of a placeholder, Right selects the next editable
+placeholder when there is one. Up and Down move the cursor.
 Exact matches rank first, followed by fuzzy scores that account for recent use
 and nearby words, then source ordering and labels. Deprecated Rust suggestions
 are hidden and completion docs show full function signatures. Type-directed term
@@ -191,9 +198,10 @@ with `cargo install asm-lsp` for assembly completion and navigation. Run
 ## Setup and debugging
 
 Run `:Lazy install` once to download declared plugins and
-`:TSInstall rust c cpp asm nasm llvm` to install the parsers. Neovim includes
-the Lua parser. Reopen source buffers after installing parsers to activate the
-syntax motions. Missing plugins are not
+`:TSInstall rust c cpp lua asm nasm llvm` to install parsers and queries. Reopen
+source buffers to activate syntax features. Enter, `o`, and `O` use Tree-sitter
+indentation when the language has an indentation query, including Rust, C, C++,
+and Lua. Other files use Neovim's filetype indentation. Missing plugins are not
 downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers.

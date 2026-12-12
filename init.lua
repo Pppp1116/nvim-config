@@ -141,6 +141,20 @@ require('lazy').setup({
         end,
         desc = 'Highlight Rust, C, C++, assembly and LLVM IR with Tree-sitter when installed',
       })
+      vim.api.nvim_create_autocmd('FileType', {
+        callback = function(event)
+          if vim.bo[event.buf].buftype ~= '' then return end
+          local lang = vim.treesitter.language.get_lang(event.match)
+          if not lang or #vim.treesitter.query.get_files(lang, 'indents') == 0 then return end
+          local ok, query = pcall(vim.treesitter.query.get, lang, 'indents')
+          if not ok or not query then return end
+
+          vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          local undo = vim.b[event.buf].undo_indent
+          vim.b[event.buf].undo_indent = (undo and undo .. ' | ' or '') .. 'setlocal indentexpr<'
+        end,
+        desc = 'Use Tree-sitter indentation when a parser and indentation query are installed',
+      })
     end },
   { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main', lazy = false,
     dependencies = { 'nvim-treesitter/nvim-treesitter' },
@@ -148,7 +162,18 @@ require('lazy').setup({
   { 'nvim-mini/mini.ai', version = false,
     dependencies = { 'nvim-treesitter/nvim-treesitter-textobjects' },
     config = function() require('structural_navigation').setup_textobjects() end },
-  { 'nvim-telescope/telescope.nvim', dependencies = { 'nvim-lua/plenary.nvim' }, opts = {} },
+  { 'nvim-telescope/telescope.nvim', dependencies = { 'nvim-lua/plenary.nvim' }, opts = function()
+    local mappings = {
+      ['<C-j>'] = 'move_selection_next',
+      ['<C-k>'] = 'move_selection_previous',
+      ['<C-d>'] = 'preview_scrolling_down',
+      ['<C-u>'] = 'preview_scrolling_up',
+      ['<C-e>'] = 'close',
+      ['<esc>'] = 'close',
+      ['<CR>'] = 'select_default',
+    }
+    return { defaults = { mappings = { i = mappings, n = mappings } } }
+  end },
   { 'stevearc/oil.nvim',
     dependencies = { { 'nvim-mini/mini.icons', opts = {} } },
     opts = {
@@ -163,11 +188,14 @@ require('lazy').setup({
       preset = 'default',
       ['<Up>'] = false,
       ['<Down>'] = false,
+      ['<C-n>'] = false,
+      ['<C-p>'] = false,
+      ['<C-y>'] = false,
       ['<C-j>'] = { 'select_next', 'fallback' },
-      ['<C-k>'] = { 'select_prev', 'show_signature', 'hide_signature', 'fallback' },
+      ['<C-k>'] = { 'select_prev', 'fallback' },
       ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
       ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
-      ['<Tab>'] = { 'select_and_accept', 'snippet_forward', 'fallback' },
+      ['<Tab>'] = { 'accept', 'snippet_forward', 'select_and_accept', 'fallback' },
       ['<C-e>'] = { 'cancel', 'fallback' },
     },
     appearance = { nerd_font_variant = 'mono' },
@@ -300,7 +328,12 @@ map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })
-map('n', '<Esc>', '<cmd>nohlsearch<cr>')
+local popup = require('popup')
+map('n', '<Esc>', function()
+  if not popup.close() then vim.cmd.nohlsearch() end
+end, { desc = 'Close documentation or diagnostic popup, or clear search highlighting' })
+map('n', '<C-d>', function() popup.scroll('<C-d>') end, { desc = 'Scroll popup or editor down' })
+map('n', '<C-u>', function() popup.scroll('<C-u>') end, { desc = 'Scroll popup or editor up' })
 map('n', '<C-h>', '<C-w>h', { desc = 'Focus left split' })
 map('n', '<C-j>', '<C-w>j', { desc = 'Focus lower split' })
 map('n', '<C-k>', '<C-w>k', { desc = 'Focus upper split' })
@@ -320,7 +353,7 @@ map('n', '<leader>cf', function()
 end, { desc = 'Format and save file' })
 
 vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
-  virtual_text = inline_diagnostic_options, float = { border = 'rounded' } })
+  virtual_text = inline_diagnostic_options, float = { border = 'rounded', focus = false } })
 require('diagnostic_display').setup()
 require('mark_signs').setup()
 require('ui').setup()
@@ -345,7 +378,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')
     bind('<leader>fw', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
-    bind('K', vim.lsp.buf.hover, 'Documentation')
+    bind('K', function() vim.lsp.buf.hover({ focus = false }) end, 'Documentation')
     bind('<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
     if not client or client.name ~= 'rust-analyzer' then
       bind('<leader>ra', vim.lsp.buf.code_action, 'Code action')
