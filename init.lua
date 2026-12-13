@@ -327,6 +327,7 @@ vim.api.nvim_create_user_command('Term', function()
   local fish = vim.fn.exepath('fish')
   if fish == '' then vim.cmd.terminal() else vim.cmd.terminal('exec ' .. vim.fn.shellescape(fish)) end
 end, { desc = 'Open an interactive Fish terminal' })
+map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
 map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })

@@ -46,7 +46,7 @@ and Space cf to format and save the current file.
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
 | Ctrl+h/j/k/l | Move between editor splits |
-| Esc (terminal) | Enter terminal Normal mode (press v to select output) |
+| jk or Esc (terminal) | Enter terminal Normal mode (press v to select output) |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
 | Space gg / gb / gl / gc | Git status / branches / commit log / commit |
@@ -115,10 +115,10 @@ the last lit test. Lit runs from the Git root using `build/bin/llvm-lit` or
 Successful builds clear old errors. Custom commands must emit compiler-style
 `file:line:column: message` output or another format supported by `errorformat`.
 Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
-Neovim terminal buffer, press `Ctrl-\` followed by `Ctrl-N` to enter Normal mode
-first. In quickfix and terminal output, `gd` also jumps from compiler
-diagnostics to their source lines. Relative terminal paths use the shell's
-current directory, including after `cd`.
+Neovim terminal buffer, press `jk` to enter Normal mode first. In quickfix and
+terminal output, `gd` also jumps from compiler diagnostics to their source
+lines. Relative terminal paths use the shell's current directory, including
+after `cd`.
 
 ## Editing and completion
 
@@ -126,7 +126,7 @@ Persistent undo and crash-recovery swap files live in Neovim's state directory.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
 focus and terminal exit. Use `:Term` for an interactive Fish terminal. Neovim's
-shell commands and native `:terminal` use POSIX sh. Press `Esc` to inspect
+shell commands and native `:terminal` use POSIX sh. Press `jk` to inspect
 terminal output in Normal mode. Ordinary yanks, deletes, and changes use Vim's
 internal registers.
 
