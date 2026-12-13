@@ -376,6 +376,7 @@ require('lazy').setup({
     config = function()
       vim.lsp.config('clangd', {
         cmd = { 'clangd', '--background-index', '--clang-tidy', '--completion-style=detailed' },
+        filetypes = { 'c', 'cpp', 'objc', 'objcpp', 'cuda' },
         capabilities = require('blink.cmp').get_lsp_capabilities(),
       })
       vim.lsp.enable('clangd')
@@ -388,6 +389,8 @@ require('lazy').setup({
       vim.lsp.enable('basedpyright')
       if vim.fn.executable('ruff') == 1 then
         vim.lsp.config('ruff', {
+          -- Match BasedPyright's position encoding in shared Python buffers.
+          capabilities = { general = { positionEncodings = { 'utf-16' } } },
           on_attach = function(client) client.server_capabilities.hoverProvider = false end,
         })
         vim.lsp.enable('ruff')
