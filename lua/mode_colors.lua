@@ -46,11 +46,12 @@ function M.setup()
     'a:blinkon0', 'n:block-ModeCursornormal', 'o:hor20-ModeCursornormal',
     'i:ver25-ModeCursorinsert', 'sm:block-ModeCursorinsert',
     'v:block-ModeCursorSelection', 've:ver25-ModeCursorSelection',
-    'r:hor20-ModeCursorreplace', 't:block-TermCursor',
+    'r:hor20-ModeCursorreplace', 't:ver25-TermCursor',
     'c:block-ModeCursorcommand', 'ci:ver25-ModeCursorcommand', 'cr:hor20-ModeCursorcommand',
   }
 
   local previous_selection_color
+  local smear_normal_bar
   local function update_mode()
     local selection = selection_color()
     -- guicursor shares the Visual cursor with Select mode.
@@ -60,8 +61,13 @@ function M.setup()
     end
 
     local smear = package.loaded.smear_cursor
-    local color = colors[mode()]
-    if smear and smear.cursor_color ~= color then smear.cursor_color = color end
+    if smear then
+      local current = mode()
+      if smear_normal_bar == nil then smear_normal_bar = smear.vertical_bar_cursor end
+      smear.vertical_bar_cursor = current == 'terminal' or smear_normal_bar
+      local color = colors[current]
+      if smear.cursor_color ~= color then smear.cursor_color = color end
+    end
   end
 
   local function highlights()
