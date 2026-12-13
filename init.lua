@@ -75,6 +75,18 @@ require('lazy').setup({
     end
   },
   {
+    'folke/snacks.nvim',
+    event = { 'BufReadPost', 'BufNewFile', 'InsertEnter' },
+    opts = {
+      indent = { enabled = true, animate = { enabled = false }, scope = { only_current = true } },
+    },
+    config = function(_, opts)
+      local snacks = require('snacks')
+      snacks.setup(opts)
+      snacks.indent.enable()
+    end,
+  },
+  {
     'nvim-lualine/lualine.nvim',
     opts = {
       options = { theme = function() return require('mode_colors').statusline_theme() end,
@@ -511,6 +523,14 @@ map('ca', 'term', function()
   return 'term'
 end, { expr = true, desc = 'Use the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
+for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-.*+:%#/_'):gmatch('.') do
+  map('t', '<C-r>' .. register, function()
+    local text = vim.fn.getreg(register)
+    -- Terminal programs can treat raw newlines as Enter if bracketed paste is off.
+    text = text:gsub('[\r\n]+$', ''):gsub('\r\n', '\n'):gsub('[\r\n]', ' ')
+    if text ~= '' then vim.api.nvim_paste(text, false, -1) end
+  end, { desc = 'Paste terminal register ' .. register })
+end
 
 -- Clipboard, saving, and file navigation.
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })

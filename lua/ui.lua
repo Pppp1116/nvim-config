@@ -93,12 +93,31 @@ function M.winbar()
     .. '%#UserWinBarContext#' .. escape(context) .. ' '
 end
 
-function M.setup()
+local function highlights()
   local palette = require('catppuccin.palettes').get_palette('mocha')
   vim.api.nvim_set_hl(0, 'UserWinBarPath', { fg = palette.text, bg = palette.mantle })
   vim.api.nvim_set_hl(0, 'UserWinBarSeparator', { fg = palette.overlay1, bg = palette.mantle })
   vim.api.nvim_set_hl(0, 'UserWinBarContext', { fg = palette.subtext1, bg = palette.mantle })
+
+  local mocha = require('catppuccin.palettes.mocha')
+  vim.api.nvim_set_hl(0, 'LspInlayHint', { fg = mocha.overlay1 })
+  vim.api.nvim_set_hl(0, 'MatchParen', { fg = mocha.base, bg = mocha.peach, bold = true })
+  vim.api.nvim_set_hl(0, 'SnacksIndent', { fg = mocha.surface1 })
+  vim.api.nvim_set_hl(0, 'SnacksIndentScope', { fg = mocha.blue })
+
+  local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
+  if normal.bg then
+    -- NormalNC shades background cells only and leaves syntax colors intact.
+    local background = ('#%06x'):format(normal.bg)
+    normal.bg = require('catppuccin.utils.colors').blend(background, '#000000', 0.9)
+    vim.api.nvim_set_hl(0, 'NormalNC', normal)
+  end
+end
+
+function M.setup()
+  highlights()
   local group = vim.api.nvim_create_augroup('UserWinbar', { clear = true })
+  vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
   local function update_window()
     local win = vim.api.nvim_get_current_win()
     local desired = source_buffer(win) and winbar or ''

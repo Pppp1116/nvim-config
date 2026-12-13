@@ -53,6 +53,7 @@ and Space cf to format and save the current file.
 | Space q / = | Close the current window / equalize split sizes |
 | `:term` | Open the interactive Fish terminal |
 | `jk` or Ctrl+\ then Ctrl+N (terminal) | Enter Normal mode to navigate terminal output |
+| Ctrl+R then `"` (terminal) | Paste the unnamed register. Use a register name such as `a` to paste from it. |
 | Ctrl+D at an empty shell prompt | Exit the shell |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
@@ -147,6 +148,11 @@ output in Normal mode. Ctrl+\ followed by Ctrl+N is the native fallback.
 Escape goes to the terminal program. Neovim's shell commands and the full
 `:terminal` command use POSIX sh.
 Ordinary yanks, deletes, and changes use Vim's internal registers.
+In Terminal mode, press Ctrl+R followed by a register name to paste it at the
+prompt. Use `"` for the unnamed register or `+` / `*` to explicitly paste from
+the system clipboard. Register paste joins multiple lines with spaces and
+omits trailing line breaks, so the shell waits for you to press Enter.
+Ctrl+R on its own reaches the terminal program after Neovim's mapping timeout.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
@@ -179,6 +185,10 @@ the language server supplies document symbols, its namespace, type and current
 function. Without Git, the path is relative to the working directory when possible.
 Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
+Inactive splits have slightly darker backgrounds. Indentation guides use muted
+gray, with a blue guide for the active scope in the focused split. Matching
+brackets use a peach highlight, and inlay hints use muted text. Space uh toggles
+the hints for the current buffer.
 The global status bar shows the short mode, Git branch, filename with modified or
 readonly marker, Git added/changed/deleted counts, diagnostic errors and warnings,
 file type, line and column, and file percentage. Git counts appear at widths of at
@@ -242,6 +252,7 @@ downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers. `:LspLog` opens the
 LSP error log.
+For an existing installation, run `:Lazy install snacks.nvim` to add indentation guides.
 
 Debugging uses nvim-dap with `rust-gdb` for Rust and the system `lldb-dap` for
 C, C++, and assembly. Keep `rust-gdb` and GDB on PATH for Rust; install the `lldb`
