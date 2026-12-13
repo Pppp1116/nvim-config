@@ -1,4 +1,4 @@
-# Neovim for Rust, C, C++, Lua and assembly
+# Neovim for Rust, C, C++, Lua, Python and assembly
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
 return to Normal mode from Insert mode or a selected snippet placeholder and
@@ -86,7 +86,16 @@ and Space cf to format and save the current file.
 | ]L / [L | Next / previous loop end |
 | ]a / [a | Next / previous parameter or argument start |
 | ]A / [A | Next / previous parameter or argument end |
+| ]t / [t | Next / previous type declaration start, including structs, enums, traits, impls, and classes |
+| ]T / [T | Next / previous type declaration end |
+| ]r / [r | Next / previous return statement start |
+| ]R / [R | Next / previous return statement end |
+| ]s / [s | Next / previous statement start |
+| ]S / [S | Next / previous statement end |
+| ]e / [e | Next / previous spelling issue, including rare or regional words |
+| ]E / [E | Next / previous misspelling |
 | aa / ia | Around / inside a parameter or argument. Try `daa` to delete, `cia` to change its contents, or `vaa` to select. |
+| a= / i= | Entire assignment / right-hand side. Use `va=` to select the assignment or `ci=` to replace its value. |
 | aF / iF | Around a function definition / inside its body |
 | af / if | Around a function call / inside its argument list |
 | an / in | Around / inside the next text object. Follow with an object key, as in `vina`. |
@@ -99,20 +108,27 @@ history intact. A new file switch or definition jump clears its forward history.
 Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.
-Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
+Structural motions and assignment objects use Tree-sitter captures in Rust, C,
+C++, Lua and Python. Type motions apply to Rust, C, C++ and Python.
 Lowercase letters target starts and uppercase letters target ends. `[` moves
-backward and `]` moves forward.
+backward and `]` moves forward. The spelling keys use Neovim's spelling rules
+when `:setlocal spell` is enabled.
 Where a motion is available, its buffer-local mapping takes precedence over the
 same Neovim shortcut. Use `:next` / `:previous` for the argument list,
 `:first` / `:last` for its endpoints, `:lnext` / `:lprevious` for the location
 list, `:lfirst` / `:llast` for its endpoints, and `:isearch` / `:ilist` for
-include search.
+include search. Use `:tnext` / `:tprevious` and `:tfirst` / `:tlast` for tag list
+navigation. `:normal! ]r` or `:normal! [r` still jumps to a rare word.
 Rust argument objects cover entire parameters
 and call arguments, including nested generic types. The around object includes
 the following comma when present, or the preceding comma for the last item.
 `an` and `in` use mini.ai's next-object behavior. Use `Space J` for incremental
 syntax selection. See `:help MiniAi-builtin-textobjects` for the other default objects.
 Flash highlights matches for `f`, `F`, `t`, and `T` on the current line.
+
+The current search match uses bold dark text on yellow. Other matches use
+yellow text on a muted background. Trailing spaces and tabs have a red
+underline, and splits use brighter separators.
 
 ## Build and test
 

@@ -1,6 +1,7 @@
 local M = {}
 local ts = vim.treesitter
 local rust_parameter = '@rust_parameter.inner'
+local modes = { 'n', 'x', 'o' }
 
 local function sibling(node, direction)
   local next_node = node[direction](node)
@@ -52,10 +53,18 @@ end
 function M.setup_textobjects()
   local ai = require('mini.ai')
   local argument = ai.gen_spec.argument()
-  local function_definition = ai.gen_spec.treesitter({
-    a = '@function.outer',
-    i = '@function.inner',
-  })
+  local function treesitter(captures, overrides)
+    local spec = ai.gen_spec.treesitter(captures)
+    return function(...)
+      local parser = ts.get_parser(0)
+      if not parser or not ts.query.get(parser:lang(), 'textobjects') then return {} end
+      -- Refresh the tree before querying, including in buffers without a highlighter.
+      parser:parse(true)
+      local lang_spec = overrides and overrides[parser:lang()] or spec
+      return lang_spec(...)
+    end
+  end
+  local assignment = { a = '@assignment.outer', i = '@assignment.rhs' }
   ai.setup({
     -- Keep native g] (tag selection); bracket motions cover structural navigation.
     mappings = { goto_left = '', goto_right = '' },
@@ -64,28 +73,35 @@ function M.setup_textobjects()
         if vim.bo.filetype == 'rust' then return rust_parameters(ai_type) end
         return argument
       end,
-      F = function(...)
-        local parser = ts.get_parser(0)
-        if not parser or not ts.query.get(parser:lang(), 'textobjects') then return {} end
-        -- Refresh the tree before querying, including in buffers without a highlighter.
-        parser:parse(true)
-        return function_definition(...)
-      end,
+      F = treesitter({ a = '@function.outer', i = '@function.inner' }),
+      ['='] = treesitter(assignment, {
+        lua = ai.gen_spec.treesitter({ a = '@lua_assignment.outer', i = assignment.i }),
+      }),
     },
   })
 end
 
 function M.setup_motions()
   require('nvim-treesitter-textobjects').setup({ move = { set_jumps = true } })
+  for _, prefix in ipairs({ '[', ']' }) do
+    local direction = prefix == '[' and 'previous' or 'next'
+    vim.keymap.set(modes, prefix .. 'e', prefix .. 's', { desc = 'Go to ' .. direction .. ' spelling issue' })
+    vim.keymap.set(modes, prefix .. 'E', prefix .. 'S', { desc = 'Go to ' .. direction .. ' misspelling' })
+  end
+  ts.query.add_predicate('is-code?', function(match, _, _, predicate)
+    return not match[predicate[2]][1]:extra()
+  end)
   local objects = {
-    { 'f', '@function.outer', 'function' },
-    { 'i', '@conditional.outer', 'conditional' },
-    { 'l', '@loop.outer', 'loop' },
-    { 'a', '@parameter.inner', 'parameter or argument' },
+    { 'f', 'function', { 'function.outer' } },
+    { 'i', 'conditional', { 'conditional.outer' } },
+    { 'l', 'loop', { 'loop.outer' } },
+    { 'a', 'parameter or argument', { 'parameter.inner' }, { rust = { rust_parameter:sub(2) } } },
+    { 't', 'type declaration', { 'class.outer', 'type.outer' }, { rust = { 'type.outer' } } },
+    { 'r', 'return statement', { 'return.outer' } },
+    { 's', 'statement', { 'navigation_statement.outer' }, { lua = { 'statement.outer' } } },
   }
-  local modes = { 'n', 'x', 'o' }
   vim.api.nvim_create_autocmd('FileType', {
-    pattern = { 'c', 'cpp', 'lua', 'rust' },
+    pattern = { 'c', 'cpp', 'lua', 'python', 'rust' },
     desc = 'Map syntax-aware motions for supported source files',
     callback = function(event)
       local parser = ts.get_parser(event.buf)
@@ -95,16 +111,19 @@ function M.setup_motions()
       local move = require('nvim-treesitter-textobjects.move')
       local undo = { vim.b[event.buf].undo_ftplugin or '' }
       for _, object in ipairs(objects) do
-        local suffix, capture, description = unpack(object)
-        if capture == '@parameter.inner' and event.match == 'rust' then capture = rust_parameter end
-        if vim.tbl_contains(query.captures, capture:sub(2)) then
+        local suffix, description, defaults, overrides = unpack(object)
+        local captures = {}
+        for _, name in ipairs(overrides and overrides[parser:lang()] or defaults) do
+          if vim.tbl_contains(query.captures, name) then captures[#captures + 1] = '@' .. name end
+        end
+        if #captures > 0 then
           for _, target in ipairs({ { suffix, 'start' }, { suffix:upper(), 'end' } }) do
             local key_suffix, edge = unpack(target)
             for _, direction in ipairs({ { ']', 'next' }, { '[', 'previous' } }) do
               local prefix, name = unpack(direction)
               local key = prefix .. key_suffix
               local action = move['goto_' .. name .. '_' .. edge]
-              vim.keymap.set(modes, key, function() action(capture, 'textobjects') end,
+              vim.keymap.set(modes, key, function() action(captures, 'textobjects') end,
                 { buffer = event.buf, desc = 'Go to ' .. name .. ' ' .. description .. ' ' .. edge })
               for _, mode in ipairs(modes) do
                 undo[#undo + 1] = 'silent! ' .. mode .. 'unmap <buffer> ' .. key

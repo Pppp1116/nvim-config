@@ -11,6 +11,16 @@ local function highlights()
   assert(brackets.fg == 0x1e1e2e and brackets.bg == 0xfab387 and brackets.bold, 'wrong bracket highlight')
   assert(hl('SnacksIndent').fg == 0x45475a, 'wrong indent guide color')
   assert(hl('SnacksIndentScope').fg == 0x89b4fa, 'wrong scope guide color')
+  for _, name in ipairs({ 'CurSearch', 'IncSearch' }) do
+    local current = hl(name)
+    assert(current.fg == 0x1e1e2e and current.bg == 0xf9e2af and current.bold, 'wrong current search highlight')
+  end
+  local search = hl('Search')
+  assert(search.fg == 0xf9e2af and search.bg == 0x45475a and not search.bold, 'wrong other search highlight')
+  local trailing = hl('UserTrailingWhitespace')
+  assert(trailing.sp == 0xf38ba8 and trailing.underline, 'wrong trailing whitespace indicator')
+  assert(hl('WinSeparator').fg == 0x7f849c, 'wrong split separator color')
+  assert(vim.wo.signcolumn == 'auto:1-9', 'sign column changed')
 
   local normal, inactive = hl('Normal'), hl('NormalNC')
   assert(inactive.fg == normal.fg, 'inactive text has a different foreground')
@@ -86,6 +96,20 @@ vim.defer_fn(function()
     assert(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), 'inlay hint toggle did not disable hints')
     api.nvim_feedkeys(' uh', 'xt', false)
     assert(vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), 'inlay hint toggle did not enable hints')
+
+    api.nvim_buf_set_lines(buf, -1, -1, false, { 'one  two  ', 'one\t', '\tone' })
+    vim.cmd('redraw!')
+    for _, win in ipairs({ left, right }) do
+      local function attr(row, col)
+        local position = vim.fn.screenpos(win, row, col)
+        return vim.fn.screenattr(position.row, position.col)
+      end
+      local trailing = attr(8, 9)
+      assert(trailing > 0 and trailing == attr(8, 10) and trailing == attr(9, 4),
+        'trailing spaces and tabs should use the same indicator in both splits')
+      assert(trailing ~= attr(8, 4) and trailing ~= attr(10, 1),
+        'internal spaces and leading tabs should keep their usual appearance')
+    end
   end, debug.traceback)
   vim.fn.delete(filename)
   if not ok then

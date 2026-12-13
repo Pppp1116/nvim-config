@@ -104,6 +104,11 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'MatchParen', { fg = mocha.base, bg = mocha.peach, bold = true })
   vim.api.nvim_set_hl(0, 'SnacksIndent', { fg = mocha.surface1 })
   vim.api.nvim_set_hl(0, 'SnacksIndentScope', { fg = mocha.blue })
+  vim.api.nvim_set_hl(0, 'CurSearch', { fg = mocha.base, bg = mocha.yellow, bold = true })
+  vim.api.nvim_set_hl(0, 'IncSearch', { link = 'CurSearch' })
+  vim.api.nvim_set_hl(0, 'Search', { fg = mocha.yellow, bg = mocha.surface1 })
+  vim.api.nvim_set_hl(0, 'UserTrailingWhitespace', { sp = mocha.red, underline = true })
+  vim.api.nvim_set_hl(0, 'WinSeparator', { fg = mocha.overlay1 })
 
   local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
   if normal.bg then
@@ -122,6 +127,15 @@ function M.setup()
     local win = vim.api.nvim_get_current_win()
     local desired = source_buffer(win) and winbar or ''
     if vim.wo[win].winbar ~= desired then vim.wo[win].winbar = desired end
+    local trailing = vim.w[win].trailing_whitespace_match
+    if vim.bo.buftype == '' and vim.bo.filetype ~= 'oil' then
+      if not trailing then
+        vim.w[win].trailing_whitespace_match = vim.fn.matchadd('UserTrailingWhitespace', [[\s\+$]], -1)
+      end
+    elseif trailing then
+      pcall(vim.fn.matchdelete, trailing)
+      vim.w[win].trailing_whitespace_match = nil
+    end
   end
   vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter', 'FileType', 'TermOpen' }, {
     group = group, callback = update_window,
