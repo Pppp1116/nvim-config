@@ -379,6 +379,7 @@ require('lazy').setup({
             cargo = { buildScripts = { enable = true } },
             procMacro = { enable = true },
             diagnostics = { enable = true, experimental = { enable = false } },
+            inlayHints = { closingBraceHints = { enable = false } },
             completion = {
               autoimport = { enable = true },
               hideDeprecated = true,
