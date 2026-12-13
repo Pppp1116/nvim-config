@@ -79,9 +79,12 @@ and Space cf to format and save the current file.
 | Space J | Flash syntax selection. Pick a labeled node around the cursor, use `;` and `,` to expand or shrink, and press Enter to accept. |
 | ]f / [f | Next / previous function start |
 | ]F / [F | Next / previous function end |
-| ]a / [a | Next / previous parameter or argument |
-| ]l / [l | Next / previous loop |
-| ]i / [i | Next / previous conditional or match |
+| ]i / [i | Next / previous conditional or match start |
+| ]I / [I | Next / previous conditional or match end |
+| ]l / [l | Next / previous loop start |
+| ]L / [L | Next / previous loop end |
+| ]a / [a | Next / previous parameter or argument start |
+| ]A / [A | Next / previous parameter or argument end |
 | aa / ia | Around / inside a parameter or argument. Try `daa` to delete, `cia` to change its contents, or `vaa` to select. |
 | aF / iF | Around a function definition / inside its body |
 | af / if | Around a function call / inside its argument list |
@@ -96,9 +99,13 @@ Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.
 Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
+Lowercase letters target starts and uppercase letters target ends. `[` moves
+backward and `]` moves forward.
 Where a motion is available, its buffer-local mapping takes precedence over the
 same Neovim shortcut. Use `:next` / `:previous` for the argument list,
-`:lnext` / `:lprevious` for the location list, and `:isearch` for include search.
+`:first` / `:last` for its endpoints, `:lnext` / `:lprevious` for the location
+list, `:lfirst` / `:llast` for its endpoints, and `:isearch` / `:ilist` for
+include search.
 Rust argument objects cover entire parameters
 and call arguments, including nested generic types. The around object includes
 the following comma when present, or the preceding comma for the last item.

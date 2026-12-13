@@ -78,12 +78,12 @@ end
 function M.setup_motions()
   require('nvim-treesitter-textobjects').setup({ move = { set_jumps = true } })
   local objects = {
-    { 'f', '@function.outer', 'function start', 'start' },
-    { 'F', '@function.outer', 'function end', 'end' },
-    { 'a', '@parameter.inner', 'parameter or argument', 'start' },
-    { 'l', '@loop.outer', 'loop', 'start' },
-    { 'i', '@conditional.outer', 'conditional', 'start' },
+    { 'f', '@function.outer', 'function' },
+    { 'i', '@conditional.outer', 'conditional' },
+    { 'l', '@loop.outer', 'loop' },
+    { 'a', '@parameter.inner', 'parameter or argument' },
   }
+  local modes = { 'n', 'x', 'o' }
   vim.api.nvim_create_autocmd('FileType', {
     pattern = { 'c', 'cpp', 'lua', 'rust' },
     desc = 'Map syntax-aware motions for supported source files',
@@ -95,21 +95,26 @@ function M.setup_motions()
       local move = require('nvim-treesitter-textobjects.move')
       local undo = { vim.b[event.buf].undo_ftplugin or '' }
       for _, object in ipairs(objects) do
-        local suffix, capture, description, edge = unpack(object)
+        local suffix, capture, description = unpack(object)
         if capture == '@parameter.inner' and event.match == 'rust' then capture = rust_parameter end
         if vim.tbl_contains(query.captures, capture:sub(2)) then
-          for _, direction in ipairs({ { ']', 'next' }, { '[', 'previous' } }) do
-            local key = direction[1] .. suffix
-            local action = move['goto_' .. direction[2] .. '_' .. edge]
-            vim.keymap.set({ 'n', 'x', 'o' }, key, function() action(capture, 'textobjects') end,
-              { buffer = event.buf, desc = 'Go to ' .. direction[2] .. ' ' .. description })
-            for _, mode in ipairs({ 'n', 'x', 'o' }) do
-              undo[#undo + 1] = 'silent! ' .. mode .. 'unmap <buffer> ' .. key
+          for _, target in ipairs({ { suffix, 'start' }, { suffix:upper(), 'end' } }) do
+            local key_suffix, edge = unpack(target)
+            for _, direction in ipairs({ { ']', 'next' }, { '[', 'previous' } }) do
+              local prefix, name = unpack(direction)
+              local key = prefix .. key_suffix
+              local action = move['goto_' .. name .. '_' .. edge]
+              vim.keymap.set(modes, key, function() action(capture, 'textobjects') end,
+                { buffer = event.buf, desc = 'Go to ' .. name .. ' ' .. description .. ' ' .. edge })
+              for _, mode in ipairs(modes) do
+                undo[#undo + 1] = 'silent! ' .. mode .. 'unmap <buffer> ' .. key
+              end
             end
           end
         end
       end
-      vim.b[event.buf].undo_ftplugin = table.concat(undo, ' | '):gsub('^ | ', '')
+      -- A space before a bar becomes part of the unmap key.
+      vim.b[event.buf].undo_ftplugin = table.concat(undo, '|'):gsub('^|', '')
     end,
   })
 end

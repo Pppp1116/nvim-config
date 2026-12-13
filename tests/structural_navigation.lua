@@ -92,6 +92,32 @@ local ok, err = xpcall(function()
   keys('[F')
   eq({ 1, #source[1] - 1 }, api.nvim_win_get_cursor(0))
 
+  set(source, 2, 'Result')
+  keys(']A')
+  eq({ 2, assert(source[2]:find('>', 1, true)) - 1 }, api.nvim_win_get_cursor(0))
+  keys(']A')
+  eq({ 2, assert(source[2]:find(')', 1, true)) - 2 }, api.nvim_win_get_cursor(0))
+  keys('[A')
+  eq({ 2, assert(source[2]:find('>', 1, true)) - 1 }, api.nvim_win_get_cursor(0))
+  set(source, 3, 'for')
+  keys(']L')
+  eq({ 3, #source[3] - 1 }, api.nvim_win_get_cursor(0))
+  keys('2]I')
+  eq({ 5, #source[5] - 1 }, api.nvim_win_get_cursor(0))
+  keys('[I')
+  eq({ 4, #source[4] - 1 }, api.nvim_win_get_cursor(0))
+  keys('[L')
+  eq({ 3, #source[3] - 1 }, api.nvim_win_get_cursor(0))
+
+  set(source, 3, 'for')
+  eq(vim.trim(source[3]), yank('v]L'))
+  set(source, 4, 'if')
+  keys('"zy]I')
+  eq(vim.trim(source[4]), vim.fn.getreg('z'))
+  set(source, 2, 'Result')
+  keys('"zy]A')
+  eq('Result<u8, u16>', vim.fn.getreg('z'))
+
   set(source, 3, 'consume')
   eq('consume(item)', yank('vaf'))
   set(source, 3, 'consume')
@@ -114,6 +140,34 @@ local ok, err = xpcall(function()
   eq({ 1, 9 }, api.nvim_win_get_cursor(0))
   assert(vim.fn.maparg('f', 'n', false, true).callback, 'Flash character motions were not loaded')
   eq('', vim.fn.maparg('S', 'x'))
+
+  local buf = api.nvim_get_current_buf()
+  local native_maps = {
+    ['[a'] = ':previous', [']a'] = ':next', ['[A'] = ':rewind', [']A'] = ':last',
+    ['[l'] = ':lprevious', [']l'] = ':lnext', ['[L'] = ':lrewind', [']L'] = ':llast',
+  }
+  local global_maps = {}
+  for _, mode in ipairs({ 'n', 'x', 'o' }) do
+    global_maps[mode] = {}
+    for _, map in ipairs(api.nvim_get_keymap(mode)) do global_maps[mode][map.lhs] = map end
+  end
+  for _, filetype in ipairs({ 'rust', 'c', 'cpp', 'lua', 'text' }) do
+    vim.bo[buf].filetype = filetype
+    for mode, globals in pairs(global_maps) do
+      for key in ('[f ]f [F ]F [i ]i [I ]I [l ]l [L ]L [a ]a [A ]A'):gmatch('%S+') do
+        local global = globals[key]
+        assert(not global or (mode == 'n' and native_maps[key] == global.desc),
+          ('global mapping conflicts with %s in %s mode'):format(key, mode))
+        local map = vim.fn.maparg(key, mode, false, true)
+        if filetype == 'text' then
+          assert(map.buffer ~= 1, ('%s leaked into text in %s mode'):format(key, mode))
+        else
+          assert(map.buffer == 1 and map.callback and map.desc:match('^Go to '),
+            ('missing structural mapping for %s in %s %s mode'):format(key, filetype, mode))
+        end
+      end
+    end
+  end
 end, debug.traceback)
 vim.fn.delete(temp)
 if not ok then
