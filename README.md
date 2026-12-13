@@ -204,6 +204,9 @@ Lua files use `lua-language-server` (`lua_ls`) from PATH for completion, diagnos
 navigation, and formatting with Space cf. Neovim's own config uses LuaJIT and
 gets completion for the `vim` API and modules under `lua/`. Other Lua projects
 can set their runtime and libraries in a project-local `.luarc.json`.
+Python uses `basedpyright-langserver` from PATH for completion, diagnostics,
+and navigation. When `ruff` is on PATH, it also provides linting, code actions,
+and formatting with Space cf.
 
 Rust uses Tree-sitter for syntax highlighting and structural editing, alongside
 rust-analyzer's semantic highlighting. C and C++ also use locally installed
@@ -221,10 +224,10 @@ with `cargo install asm-lsp` for assembly completion and navigation. Run
 ## Setup and debugging
 
 Run `:Lazy install` once to download declared plugins and
-`:TSInstall rust c cpp lua asm nasm llvm` to install parsers and queries. Reopen
+`:TSInstall rust c cpp lua python asm nasm llvm` to install parsers and queries. Reopen
 source buffers to activate syntax features. Enter, `o`, and `O` use Tree-sitter
 indentation when the language has an indentation query, including Rust, C, C++,
-and Lua. Other files use Neovim's filetype indentation. Missing plugins are not
+Lua, and Python. Other files use Neovim's filetype indentation. Missing plugins are not
 downloaded automatically at startup, so offline launches work. `lazy-lock.json`
 records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers. `:LspLog` opens the

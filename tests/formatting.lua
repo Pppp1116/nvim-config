@@ -12,7 +12,7 @@ local function press(keys)
 end
 local ok, err = xpcall(function()
   vim.cmd('filetype off')
-  for _, ft in ipairs({ 'rust', 'c', 'cpp', 'lua' }) do
+  for _, ft in ipairs({ 'rust', 'c', 'cpp', 'lua', 'python' }) do
     local path = temp .. '/' .. ft .. '.txt'
     vim.fn.writefile({ 'original' }, path)
     vim.cmd.edit(vim.fn.fnameescape(path))

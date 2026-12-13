@@ -169,12 +169,12 @@ require('lazy').setup({
     build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
-        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust' },
+        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust', 'python' },
         callback = function(event)
           -- A missing parser leaves the built-in syntax highlighting intact.
           pcall(vim.treesitter.start, event.buf)
         end,
-        desc = 'Highlight Rust, C, C++, assembly and LLVM IR with Tree-sitter when installed',
+        desc = 'Use Tree-sitter highlighting when a parser is installed',
       })
       vim.api.nvim_create_autocmd('FileType', {
         callback = function(event)
@@ -386,6 +386,12 @@ require('lazy').setup({
         },
       })
       vim.lsp.enable('basedpyright')
+      if vim.fn.executable('ruff') == 1 then
+        vim.lsp.config('ruff', {
+          on_attach = function(client) client.server_capabilities.hoverProvider = false end,
+        })
+        vim.lsp.enable('ruff')
+      end
       vim.lsp.config('asm_lsp', {
         filetypes = { 'asm', 'nasm', 'vmasm' },
         capabilities = require('blink.cmp').get_lsp_capabilities(),

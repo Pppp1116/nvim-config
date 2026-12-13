@@ -99,6 +99,10 @@ local function test_completion(client)
   complete('method', '    outer(item.method());')
   complete('method', '    outer(item.method());', { move = true })
   complete('method_arg', '    outer(item.method_arg(n));')
+  complete('method_arg', '    outer(item.method_arg(42));',
+    { line = '    outer(item.method_ar(42));', suffix = '(42)' })
+  complete('method', '    outer(item.method());',
+    { line = '    outer(item.met());', suffix = '());', range = { -3, 2 } })
   complete('method', '    outer({item.method()});',
     { line = '    outer({item.met});', suffix = '});', range = { -3, 1 } })
   complete('method', source[source_row], { move = true, range = { 1, 1 } })
@@ -112,6 +116,16 @@ local function test_typing()
     { 'fn main() { outer(inner(42|)', ')', 'fn main() { outer(inner(42))' },
     { 'fn main() { outer(\n    inner(42|);\n}', ')', 'fn main() { outer(\n    inner(42));\n}' },
     { 'fn main() { outer(|); }', '(42', 'fn main() { outer((42)); }' },
+    { 'fn main() { let x = |; }', '[42', 'fn main() { let x = [42]; }' },
+    { 'fn main() { let x = |; }', '{42', 'fn main() { let x = {42}; }' },
+    { 'fn main() { let x = [[42|]; }', ']', 'fn main() { let x = [[42]]; }' },
+    { 'fn main() { let x = [[42|]]; }', ']X', 'fn main() { let x = [[42]X]; }' },
+    { 'fn main() {\n    let x = {\n        {42|}\n    };\n}', '}X',
+      'fn main() {\n    let x = {\n        {42}X\n    };\n}' },
+    { 'fn main() { if true { |}', '}', 'fn main() { if true { }}' },
+    { 'fn main() {\n    outer(|);\n}', '<CR>42', 'fn main() {\n    outer(\n        42\n    );\n}' },
+    { 'fn main() {\n    let x = [|];\n}', '<CR>42', 'fn main() {\n    let x = [\n        42\n    ];\n}' },
+    { 'fn main() {\n    let x = {|};\n}', '<CR>42', 'fn main() {\n    let x = {\n        42\n    };\n}' },
   }
   for _, case in ipairs(cases) do
     local lines = vim.split(case[1], '\n', { plain = true })

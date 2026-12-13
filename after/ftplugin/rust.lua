@@ -1,6 +1,10 @@
 -- Apostrophes start lifetimes as well as character literals in Rust.
 vim.keymap.set('i', "'", "'", { buffer = true, desc = 'Insert literal Rust apostrophe' })
-vim.keymap.set('i', ')', require('rust_parentheses').close, {
-  buffer = true, expr = true, replace_keycodes = false, desc = 'Close or skip Rust parenthesis',
-})
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin or '') .. " | silent! iunmap <buffer> ' | silent! iunmap <buffer> )"
+local undo = { vim.b.undo_ftplugin or '', "silent! iunmap <buffer> '" }
+for _, close in ipairs({ ')', ']', '}' }) do
+  vim.keymap.set('i', close, function() return require('rust_parentheses').close(close) end, {
+    buffer = true, expr = true, replace_keycodes = false, desc = 'Close or skip Rust bracket',
+  })
+  undo[#undo + 1] = 'silent! iunmap <buffer> ' .. close
+end
+vim.b.undo_ftplugin = table.concat(undo, ' | ')
