@@ -1,11 +1,15 @@
 local list = require('blink.cmp.completion.list')
+local menu = require('blink.cmp.completion.windows.menu')
 local kinds = require('blink.cmp.types').CompletionItemKind
 local path = vim.fn.stdpath('state') .. '/completion.jsonl'
+local api = vim.api
 local uv = vim.uv
 local seconds, microseconds = uv.gettimeofday()
 local session = ('%d-%d-%d'):format(seconds, microseconds, uv.os_getpid())
 local counts = {}
 local sequence = 0
+local pending = {}
+local timer
 
 local history = io.open(path, 'r')
 if history then
@@ -21,6 +25,20 @@ if history then
   history:close()
 end
 
+local function flush()
+  if #pending == 0 then return end
+  local data = table.concat(pending)
+  local fd, err = uv.fs_open(path, 'a', 384) -- 0600 for newly created logs
+  if fd then
+    local written
+    written, err = uv.fs_write(fd, data, -1)
+    uv.fs_close(fd)
+    if written then pending = written == #data and {} or { data:sub(written + 1) } end
+    if written == #data then return end
+  end
+  vim.notify_once('Could not append to ' .. path .. ': ' .. (err or 'short write'), vim.log.levels.WARN)
+end
+
 local function log(record)
   local sec, usec = uv.gettimeofday()
   record.timestamp = os.date('!%Y-%m-%dT%H:%M:%S', sec) .. ('.%06dZ'):format(usec)
@@ -34,21 +52,27 @@ local function log(record)
     end
     ok, line = pcall(vim.json.encode, record)
   end
-  vim.schedule(function()
-    if not ok then
-      vim.notify_once('Could not encode completion data: ' .. line, vim.log.levels.WARN)
-      return
-    end
-    local fd, err = uv.fs_open(path, 'a', 384) -- 0600 for newly created logs
-    if fd then
-      local written
-      written, err = uv.fs_write(fd, line .. '\n')
-      uv.fs_close(fd)
-      if written == #line + 1 then return end
-    end
-    vim.notify_once('Could not append to ' .. path .. ': ' .. (err or 'short write'), vim.log.levels.WARN)
-  end)
+  if not ok then
+    vim.schedule(function() vim.notify_once('Could not encode completion data: ' .. line, vim.log.levels.WARN) end)
+    return
+  end
+  pending[#pending + 1] = line .. '\n'
+  if not timer then
+    timer = vim.defer_fn(function()
+      timer = nil
+      flush()
+    end, 500)
+  end
 end
+
+local group = api.nvim_create_augroup('UserCompletionLogger', { clear = true })
+api.nvim_create_autocmd('VimLeavePre', { group = group, callback = function()
+  if timer then
+    if not timer:is_closing() then timer:close() end
+    timer = nil
+  end
+  flush()
+end })
 
 local function metadata(item)
   local data = vim.tbl_extend('force', {}, item)
@@ -68,9 +92,35 @@ local function acceptance_key(item)
   })
 end
 
+local function file_path(buf)
+  if vim.bo[buf].buftype ~= '' then return end
+  local name = api.nvim_buf_get_name(buf)
+  return name ~= '' and name or nil
+end
+
+local function outcome(event, snapshot, fields)
+  log(vim.tbl_extend('force', {
+    event = event,
+    completion_id = snapshot and snapshot.id,
+    query = snapshot and snapshot.query,
+    filetype = snapshot and snapshot.filetype,
+    file_path = snapshot and snapshot.file_path,
+  }, fields or {}))
+end
+
 -- The Lua listeners receive the actual item objects. The User autocmds omit
 -- the item list and copy the accepted item, losing its identity.
 local shown = setmetatable({}, { __mode = 'k' })
+local attempts = setmetatable({}, { __mode = 'k' })
+local latest, visible, last_visible, manual
+local accepting = false
+
+local function literal_word(item)
+  if item.insertTextFormat == vim.lsp.protocol.InsertTextFormat.Snippet then return end
+  local text = (type(item.textEdit) == 'table' and item.textEdit.newText) or item.insertText or item.label
+  return type(text) == 'string' and text:match('^[a-zA-Z_][a-zA-Z0-9_]*$')
+end
+
 list.show_emitter:on(function(event)
   local context = event.context
 
@@ -81,10 +131,12 @@ list.show_emitter:on(function(event)
     local bounds = context.get_bounds('prefix')
     query = bounds.line:sub(bounds.start_col, bounds.start_col + bounds.length - 1)
   end
-  local filetype = vim.bo[context.bufnr].filetype
   local id = session .. '-' .. sequence
   local candidates = {}
-  local snapshot = { id = id, filetype = filetype, query = query }
+  local snapshot = {
+    id = id, filetype = vim.bo[context.bufnr].filetype, file_path = file_path(context.bufnr),
+    query = query, context = context, shown_at = uv.hrtime(), words = {},
+  }
   local prefix = vim.fn.tolower(query)
   for rank, item in ipairs(event.items) do
     local candidate = metadata(item)
@@ -94,35 +146,134 @@ list.show_emitter:on(function(event)
     candidate.previous_acceptance_count = counts[acceptance_key(item)] or 0
     candidates[rank] = candidate
     shown[item] = { snapshot = snapshot, rank = rank }
+    local word = literal_word(item)
+    if word then snapshot.words[word] = snapshot.words[word] == nil and rank or false end
   end
 
-  log({
-    event = 'show',
-    completion_id = id,
-    query = query,
+  latest = snapshot
+  if menu.win:is_open() then visible, last_visible = snapshot, snapshot end
+
+  outcome('show', snapshot, {
     match_query = match_query ~= query and match_query or nil,
-    filetype = filetype,
     mode = context.mode,
     trigger = context.trigger,
     candidates = candidates,
   })
 end)
 
+menu.open_emitter:on(function()
+  if latest and latest.context == list.context then visible, last_visible = latest, latest end
+end)
+
+menu.close_emitter:on(function()
+  if visible and not accepting then outcome('dismiss', visible) end
+  visible = nil
+end)
+
+-- Blink closes the menu synchronously inside accept(), before async resolve
+-- and the accept event. Measure the decision time and classify that close here.
+local accept = list.accept
+list.accept = function(opts)
+  local item = list.items[opts and opts.index or list.selected_item_idx]
+  if not item then return accept(opts) end
+  attempts[item] = { match = shown[item], started_at = uv.hrtime() }
+  manual, last_visible = nil, nil
+  accepting = true
+  local ok, result = pcall(accept, opts)
+  accepting = false
+  if not ok then error(result, 0) end
+  return result
+end
+
 list.accept_emitter:on(function(event)
   local item = event.item
-  local match = shown[item]
+  local attempt = attempts[item]
+  attempts[item] = nil
+  local match = attempt and attempt.match or shown[item]
   local snapshot = match and match.snapshot
   local key = acceptance_key(item)
   local previous_count = counts[key] or 0
   counts[key] = previous_count + 1
-  log({
-    event = 'accept',
-    completion_id = snapshot and snapshot.id,
-    query = snapshot and snapshot.query,
-    filetype = snapshot and snapshot.filetype,
+  outcome('accept', snapshot, {
+    file_path = not snapshot and file_path(api.nvim_get_current_buf()) or nil,
     display_rank = match and match.rank,
+    time_to_accept_ms = attempt and snapshot and (attempt.started_at - snapshot.shown_at) / 1e6,
+    typed_manually = false,
     acceptance_key = key,
     previous_acceptance_count = previous_count,
     accepted_item = metadata(item),
   })
 end)
+
+local function at_cursor(snapshot, row, col, line)
+  if api.nvim_get_current_buf() ~= snapshot.context.bufnr then return false end
+  local cursor = api.nvim_win_get_cursor(0)
+  return cursor[1] == row and cursor[2] == col and api.nvim_get_current_line() == line
+end
+
+local function manual_matches()
+  return manual and at_cursor(manual.snapshot, manual.row, #manual.left + #manual.word,
+    manual.left .. manual.word .. manual.right)
+end
+
+local function finish_manual()
+  if manual_matches() then
+    local rank = manual.snapshot.words[manual.word]
+    if rank ~= nil then
+      outcome('manual', manual.snapshot, {
+        typed_manually = true, typed_text = manual.word, display_rank = rank or nil,
+      })
+    end
+  end
+  manual = nil
+end
+
+local function start_manual()
+  local snapshot = last_visible
+  if not snapshot or snapshot.context.mode ~= 'default' then return end
+  local context = snapshot.context
+  local row, col = unpack(context.cursor)
+  if list.preview_undo or not at_cursor(snapshot, row, col, context.line) then return end
+  local left = context.line:sub(1, context.bounds.start_col - 1)
+  local word = context.line:sub(#left + 1, col)
+  local right = context.line:sub(col + 1)
+  if (word ~= '' and not word:match('^[a-zA-Z_][a-zA-Z0-9_]*$')) or right:match('^[a-zA-Z0-9_]') then return end
+  return { snapshot = snapshot, row = row, left = left, word = word, right = right }
+end
+
+local literal_key
+local escape, interrupt = vim.keycode('<Esc>'), vim.keycode('<C-c>')
+vim.on_key(function(key, typed)
+  if not last_visible and not manual then return end
+  -- Neovim can report a swallowed Ctrl+E together with the next typed key.
+  local is_literal = key:match('^[ -~]$')
+  local direct = key == typed or (is_literal and not visible and #typed > 1
+    and vim.fn.keytrans(typed) == '<C-E>' .. vim.fn.keytrans(key))
+  literal_key = is_literal and direct and key or nil
+  if key == escape or key == interrupt then finish_manual() end
+  if not literal_key then manual = nil end
+end, api.nvim_create_namespace('UserCompletionLogger'))
+
+api.nvim_create_autocmd('InsertCharPre', { group = group, callback = function()
+  local char = vim.v.char
+  if not literal_key or literal_key ~= char or vim.fn.reg_executing() ~= '' then
+    manual = nil
+    return
+  end
+  literal_key = nil
+  if not char:match('^[a-zA-Z0-9_]$') then
+    finish_manual()
+    return
+  end
+  if not manual_matches() then manual = start_manual() end
+  if not manual then return end
+  manual.word = manual.word .. char
+  for word in pairs(manual.snapshot.words) do
+    if vim.startswith(word, manual.word) then return end
+  end
+  manual = nil
+end })
+
+api.nvim_create_autocmd({ 'InsertLeavePre', 'BufLeave', 'WinLeave' }, { group = group, callback = function()
+  manual, last_visible, literal_key = nil, nil, nil
+end })
