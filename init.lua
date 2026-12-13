@@ -76,11 +76,11 @@ require('lazy').setup({
   {
     'nvim-lualine/lualine.nvim',
     opts = {
-      options = { theme = 'catppuccin-mocha', icons_enabled = false, globalstatus = true,
+      options = { theme = function() return require('mode_colors').statusline_theme() end,
+        icons_enabled = false, globalstatus = true,
         component_separators = '', section_separators = '' },
       sections = {
-        lualine_a = { { 'mode', fmt = require('snippet_display').format_mode,
-          color = require('snippet_display').mode_color } },
+        lualine_a = { { 'mode', fmt = require('snippet_display').format_mode } },
         lualine_b = { { 'branch', cond = function() return vim.o.columns >= 80 end } },
         lualine_c = { { 'filename', path = 0 } },
         lualine_x = {
@@ -431,6 +431,7 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+require('mode_colors').setup()
 require('snippet_display').setup()
 local navigation = require('navigation_history')
 local browser_links = require('browser_links')

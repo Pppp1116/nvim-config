@@ -16,10 +16,6 @@ function M.format_mode(mode)
   return mode == 'SELECT' and mode or mode:sub(1, 1)
 end
 
-function M.mode_color()
-  if selecting_placeholder() then return selected_highlight end
-end
-
 function M.setup()
   highlights()
   local group = api.nvim_create_augroup('UserSnippetDisplay', { clear = true })
