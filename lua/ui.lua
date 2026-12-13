@@ -100,9 +100,6 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'UserWinBarContext', { fg = palette.subtext1, bg = palette.mantle })
 
   local mocha = require('catppuccin.palettes.mocha')
-  vim.api.nvim_set_hl(0, 'MatchParen', { fg = mocha.base, bg = mocha.peach, bold = true })
-  vim.api.nvim_set_hl(0, 'SnacksIndent', { fg = mocha.surface1 })
-  vim.api.nvim_set_hl(0, 'SnacksIndentScope', { fg = mocha.blue })
   vim.api.nvim_set_hl(0, 'CurSearch', { fg = mocha.base, bg = mocha.yellow, bold = true })
   vim.api.nvim_set_hl(0, 'IncSearch', { link = 'CurSearch' })
   vim.api.nvim_set_hl(0, 'Search', { fg = mocha.yellow, bg = mocha.surface1 })
@@ -129,7 +126,7 @@ function M.setup()
     local trailing = vim.w[win].trailing_whitespace_match
     if vim.bo.buftype == '' and vim.bo.filetype ~= 'oil' then
       if not trailing then
-        vim.w[win].trailing_whitespace_match = vim.fn.matchadd('UserTrailingWhitespace', [[\s\+$]], -1)
+        vim.w[win].trailing_whitespace_match = vim.fn.matchadd('UserTrailingWhitespace', [[\S\zs\s\+$]], -1)
       end
     elseif trailing then
       pcall(vim.fn.matchdelete, trailing)

@@ -24,8 +24,11 @@ vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.splitright = true
 vim.opt.splitbelow = true
+vim.opt.splitkeep = 'screen'
+vim.opt.jumpoptions:append('view')
 vim.opt.scrolloff = 8
 vim.opt.wrap = false
+vim.opt.virtualedit = 'block'
 vim.opt.expandtab = true
 vim.opt.shiftwidth = 4
 vim.opt.tabstop = 4
@@ -73,18 +76,6 @@ require('lazy').setup({
       require('catppuccin').setup({ flavour = 'mocha' })
       vim.cmd.colorscheme('catppuccin')
     end
-  },
-  {
-    'folke/snacks.nvim',
-    event = { 'BufReadPost', 'BufNewFile', 'InsertEnter' },
-    opts = {
-      indent = { enabled = true, animate = { enabled = false }, scope = { only_current = true } },
-    },
-    config = function(_, opts)
-      local snacks = require('snacks')
-      snacks.setup(opts)
-      snacks.indent.enable()
-    end,
   },
   {
     'nvim-lualine/lualine.nvim',
@@ -468,6 +459,8 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+map('x', '<', '<gv', { desc = 'Shift selection left and reselect' })
+map('x', '>', '>gv', { desc = 'Shift selection right and reselect' })
 require('mode_colors').setup()
 require('snippet_display').setup()
 

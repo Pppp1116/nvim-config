@@ -6,13 +6,18 @@ local function highlights(expect_mocha)
     return api.nvim_get_hl(0, { name = name, link = false })
   end
   if expect_mocha then
+    local mocha = require('catppuccin.palettes').get_palette('mocha')
+    local colors = require('catppuccin.utils.colors')
+    local function rgb(hex)
+      return tonumber(hex:sub(2), 16)
+    end
     local hints = hl('LspInlayHint')
-    assert(hints.fg == 0x6c7087 and hints.bg == 0x2a2b3d, 'inlay hints should use Catppuccin Mocha colors')
+    assert(hints.fg == rgb(mocha.overlay0) and hints.bg == rgb(colors.darken(mocha.surface0, 0.64, mocha.base)),
+      'inlay hints should use Catppuccin Mocha colors')
+    local brackets = hl('MatchParen')
+    assert(brackets.fg == rgb(mocha.peach) and brackets.bg == rgb(colors.darken(mocha.surface1, 0.70, mocha.base))
+      and brackets.bold, 'matching brackets should use Catppuccin Mocha colors')
   end
-  local brackets = hl('MatchParen')
-  assert(brackets.fg == 0x1e1e2e and brackets.bg == 0xfab387 and brackets.bold, 'wrong bracket highlight')
-  assert(hl('SnacksIndent').fg == 0x45475a, 'wrong indent guide color')
-  assert(hl('SnacksIndentScope').fg == 0x89b4fa, 'wrong scope guide color')
   for _, name in ipairs({ 'CurSearch', 'IncSearch' }) do
     local current = hl(name)
     assert(current.fg == 0x1e1e2e and current.bg == 0xf9e2af and current.bold, 'wrong current search highlight')
@@ -58,32 +63,8 @@ vim.defer_fn(function()
     local left = api.nvim_get_current_win()
     vim.cmd.vsplit()
     local right = api.nvim_get_current_win()
-    for _, win in ipairs({ left, right }) do api.nvim_win_set_cursor(win, { 3, 13 }) end
-
-    local indent = require('snacks').indent
-    assert(indent.enabled, 'indent guides did not start')
-    assert(vim.g.snacks_animate_indent == false, 'indent guides animate')
-    local scopes = {}
-    local render_scope = indent.render_scope
-    indent.render_scope = function(scope, state)
-      scopes[state.win] = true
-      return render_scope(scope, state)
-    end
-    for _, win in ipairs({ right, left }) do
-      api.nvim_set_current_win(win)
-      api.nvim_exec_autocmds('CursorMoved', { buffer = buf })
-      assert(vim.wait(1000, function()
-        scopes = {}
-        vim.cmd('redraw!')
-        return scopes[win]
-      end), 'active scope was not rendered')
-      assert(vim.tbl_count(scopes) == 1, 'inactive split rendered a scope')
-      for _, split in ipairs({ left, right }) do
-        local position = vim.fn.screenpos(split, 4, 1)
-        assert(vim.fn.screenstring(position.row, position.col) == '│', 'missing indent guide')
-      end
-    end
-
+    api.nvim_win_set_cursor(right, { 3, 13 })
+    api.nvim_exec_autocmds('CursorMoved', { buffer = buf })
     local match = vim.iter(vim.fn.getmatches()):find(function(item) return item.group == 'MatchParen' end)
     assert(match and vim.deep_equal(match.pos1, { 3, 14, 1 }) and vim.deep_equal(match.pos2, { 3, 16, 1 }),
       'matching bracket highlight covered unexpected characters')
@@ -99,9 +80,11 @@ vim.defer_fn(function()
     api.nvim_feedkeys(' uh', 'xt', false)
     assert(vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), 'inlay hint toggle did not enable hints')
 
-    api.nvim_buf_set_lines(buf, -1, -1, false, { 'one  two  ', 'one\t', '\tone' })
+    api.nvim_buf_set_lines(buf, -1, -1, false, { 'one  two  ', 'one\t', '\tone', '    ', '\t' })
     vim.cmd('redraw!')
     for _, win in ipairs({ left, right }) do
+      local indent = vim.fn.screenpos(win, 4, 1)
+      assert(vim.fn.screenstring(indent.row, indent.col) == ' ', 'leading whitespace should render as a space')
       local function attr(row, col)
         local position = vim.fn.screenpos(win, row, col)
         return vim.fn.screenattr(position.row, position.col)
@@ -111,6 +94,8 @@ vim.defer_fn(function()
         'trailing spaces and tabs should use the same indicator in both splits')
       assert(trailing ~= attr(8, 4) and trailing ~= attr(10, 1),
         'internal spaces and leading tabs should keep their usual appearance')
+      assert(trailing ~= attr(11, 1) and trailing ~= attr(11, 4) and trailing ~= attr(12, 1),
+        'indentation-only lines should keep their usual appearance')
     end
   end, debug.traceback)
   vim.fn.delete(filename)
@@ -118,6 +103,6 @@ vim.defer_fn(function()
     api.nvim_err_writeln(err)
     vim.cmd.cquit()
   end
-  if #api.nvim_list_uis() == 0 then print('visual highlights, active scope and inlay hint toggle passed') end
+  if #api.nvim_list_uis() == 0 then print('visual highlights and inlay hint toggle passed') end
   vim.cmd('qa!')
 end, 20)
