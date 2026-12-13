@@ -155,8 +155,31 @@ require('lazy').setup({
     'folke/flash.nvim',
     lazy = false,
     opts = { modes = { char = { multi_line = false }, search = { enabled = false } } },
+    config = function(_, opts)
+      require('flash').setup(opts)
+      -- Use the original Mocha colors, including in Kitty.
+      local mocha = require('catppuccin.palettes.mocha')
+      local function highlights()
+        vim.api.nvim_set_hl(0, 'FlashLabel', { bg = mocha.pink, fg = mocha.base, bold = true })
+        vim.api.nvim_set_hl(0, 'FlashMatch', { fg = mocha.lavender })
+        vim.api.nvim_set_hl(0, 'FlashCurrent', { fg = mocha.lavender, bold = true })
+        vim.api.nvim_set_hl(0, 'FlashBackdrop', { fg = mocha.overlay1 })
+      end
+      local group = vim.api.nvim_create_augroup('UserFlashHighlights', { clear = true })
+      vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
+      highlights()
+    end,
     keys = {
-      { '<leader>j', function() require('flash').jump() end,
+      { '<leader>j', function()
+        require('flash').jump({
+          label = {
+            before = true,
+            after = false,
+            style = 'inline',
+            format = function(label) return { { ' ' .. label.match.label .. ' ', label.hl_group } } end,
+          },
+        })
+      end,
         mode = { 'n', 'x', 'o' }, desc = 'Flash jump' },
       { '<leader>J', function() require('flash').treesitter() end,
         mode = { 'n', 'x', 'o' }, desc = 'Flash syntax selection' },
