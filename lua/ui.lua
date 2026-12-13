@@ -100,7 +100,6 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'UserWinBarContext', { fg = palette.subtext1, bg = palette.mantle })
 
   local mocha = require('catppuccin.palettes.mocha')
-  vim.api.nvim_set_hl(0, 'LspInlayHint', { fg = mocha.overlay1 })
   vim.api.nvim_set_hl(0, 'MatchParen', { fg = mocha.base, bg = mocha.peach, bold = true })
   vim.api.nvim_set_hl(0, 'SnacksIndent', { fg = mocha.surface1 })
   vim.api.nvim_set_hl(0, 'SnacksIndentScope', { fg = mocha.blue })

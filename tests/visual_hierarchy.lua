@@ -1,12 +1,14 @@
 local api = vim.api
 local filename = vim.fn.tempname() .. '.lua'
 
-local function highlights()
+local function highlights(expect_mocha)
   local function hl(name)
     return api.nvim_get_hl(0, { name = name, link = false })
   end
-  local hints = hl('LspInlayHint')
-  assert(hints.fg == 0x7f849c and hints.bg == nil, 'inlay hints have the wrong colors')
+  if expect_mocha then
+    local hints = hl('LspInlayHint')
+    assert(hints.fg == 0x6c7087 and hints.bg == 0x2a2b3d, 'inlay hints should use Catppuccin Mocha colors')
+  end
   local brackets = hl('MatchParen')
   assert(brackets.fg == 0x1e1e2e and brackets.bg == 0xfab387 and brackets.bold, 'wrong bracket highlight')
   assert(hl('SnacksIndent').fg == 0x45475a, 'wrong indent guide color')
@@ -35,11 +37,11 @@ end
 
 vim.defer_fn(function()
   local ok, err = xpcall(function()
-    highlights()
+    highlights(true)
     vim.cmd.colorscheme('default')
     highlights()
     vim.cmd.colorscheme('catppuccin')
-    highlights()
+    highlights(true)
 
     vim.lsp.enable('lua_ls', false)
     vim.fn.writefile({
