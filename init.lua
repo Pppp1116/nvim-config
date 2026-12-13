@@ -174,7 +174,7 @@ require('lazy').setup({
     default_file_explorer = true,
     -- File-extension and named-directory icons; Kitty bundles the symbol font.
     columns = { 'icon' },
-    keymaps = { ['<C-s>'] = false },
+    keymaps = { ['<C-s>'] = false, ['<C-h>'] = false, ['<C-l>'] = false },
     view_options = { show_hidden = true },
   } },
   { 'saghen/blink.cmp', version = '1.*', opts = {
@@ -323,12 +323,22 @@ map('n', 'gd', function()
     vim.cmd.normal({ args = { vim.v.count1 .. 'gd' }, bang = true })
   end
 end, { desc = 'Open web link or go to local declaration' })
-vim.api.nvim_create_user_command('Term', function()
-  local fish = vim.fn.exepath('fish')
-  if fish == '' then vim.cmd.terminal() else vim.cmd.terminal('exec ' .. vim.fn.shellescape(fish)) end
-end, { desc = 'Open an interactive Fish terminal' })
+vim.api.nvim_create_user_command('Term', function(opts)
+  local command = opts.args
+  if command == '' then
+    local fish = vim.fn.exepath('fish')
+    if fish ~= '' then command = 'exec ' .. vim.fn.shellescape(fish) end
+  end
+  vim.api.nvim_cmd({
+    cmd = 'terminal', args = command == '' and {} or { command },
+    bang = opts.bang, mods = opts.smods,
+  }, {})
+end, { nargs = '*', bang = true, complete = 'shellcmd', desc = 'Open an interactive Fish terminal' })
+map('ca', 'term', function()
+  if vim.fn.getcmdtype() == ':' and vim.fn.getcmdline():match('^%s*term$') then return 'Term' end
+  return 'term'
+end, { expr = true, desc = 'Use the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
-map('t', '<Esc>', '<C-\\><C-n>', { desc = 'Enter terminal normal mode' })
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })

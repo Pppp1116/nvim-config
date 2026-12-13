@@ -37,7 +37,8 @@ and Space cf to format and save the current file.
 | Ctrl+Space | Open completion |
 | Down / Up or Ctrl+J / Ctrl+K | Next / previous completion suggestion |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
-| Tab / Ctrl+E | Accept / dismiss completion |
+| Tab | Accept a completion or advance to the next snippet placeholder |
+| Ctrl+E | Dismiss completion |
 | Ctrl+J / Ctrl+K in Telescope | Next / previous result |
 | Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
 | Ctrl+E / Esc in Telescope | Close the picker |
@@ -45,8 +46,10 @@ and Space cf to format and save the current file.
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
-| Ctrl+h/j/k/l | Move between editor splits |
-| jk or Esc (terminal) | Enter terminal Normal mode (press v to select output) |
+| Ctrl+h/j/k/l | Move between editor splits, including from Oil |
+| `:term` | Open the interactive Fish terminal |
+| `jk` or Ctrl+\ then Ctrl+N (terminal) | Enter Normal mode to navigate terminal output |
+| Ctrl+D at an empty shell prompt | Exit the shell |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
 | Space gg / gb / gl / gc | Git status / branches / commit log / commit |
@@ -60,7 +63,6 @@ and Space cf to format and save the current file.
 | Space tt / tr | Run current LLVM lit test / repeat last lit test; in Rust files, Space tt opens testables |
 | Space bo, ]q / [q | Open quickfix, next / previous build error |
 | gd in quickfix or terminal Normal mode | Open the source line from compiler output |
-| F10, F11, F12 | Debug step over, step into, step out |
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
 | Space dn / di / do | Debug step over / into / out |
 | Space dr / dv / dh | Debug console / variables / value under cursor |
@@ -125,10 +127,12 @@ after `cd`.
 Persistent undo and crash-recovery swap files live in Neovim's state directory.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
-focus and terminal exit. Use `:Term` for an interactive Fish terminal. Neovim's
-shell commands and native `:terminal` use POSIX sh. Press `jk` to inspect
-terminal output in Normal mode. Ordinary yanks, deletes, and changes use Vim's
-internal registers.
+focus and terminal exit. Use `:term` for an interactive Fish terminal and
+Ctrl+D at an empty prompt to exit the shell. Press `jk` to inspect terminal
+output in Normal mode. Ctrl+\ followed by Ctrl+N is the native fallback.
+Escape goes to the terminal program. Neovim's shell commands and the full
+`:terminal` command use POSIX sh.
+Ordinary yanks, deletes, and changes use Vim's internal registers.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
