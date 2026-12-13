@@ -11,8 +11,29 @@ local sequence = 0
 local pending = {}
 local timer
 
-local history = io.open(path, 'r')
-if history then
+local ffi = require('ffi')
+ffi.cdef('int flock(int fd, int operation);')
+
+local function with_log_lock(callback)
+  local fd, err = uv.fs_open(path .. '.lock', 'a', 384)
+  if not fd then return nil, err end
+  -- Refresh takes the same lock only while handing off or cleaning up a batch.
+  while ffi.C.flock(fd, 2) ~= 0 do -- LOCK_EX
+    if ffi.errno() ~= 4 then -- EINTR
+      err = 'could not lock completion log (errno ' .. ffi.errno() .. ')'
+      uv.fs_close(fd)
+      return nil, err
+    end
+  end
+  local ok, result, callback_err = pcall(callback)
+  uv.fs_close(fd)
+  if not ok then return nil, result end
+  return result, callback_err
+end
+
+local function count_acceptances(filename)
+  local history = io.open(filename, 'r')
+  if not history then return end
   for line in history:lines() do
     if line:find('"event":"accept"', 1, true) then
       local ok, entry = pcall(vim.json.decode, line)
@@ -25,18 +46,56 @@ if history then
   history:close()
 end
 
+local loaded, load_err = with_log_lock(function()
+  local checkpoint = io.open(path .. '.counts', 'r')
+  local counted_batch
+  if checkpoint then
+    local data = checkpoint:read('*a')
+    checkpoint:close()
+    local state = vim.json.decode(data)
+    counts, counted_batch = state.counts, state.batch
+  end
+  local directory = vim.fs.dirname(path)
+  local prefix = vim.fs.basename(path) .. '.pending.'
+  for name in vim.fs.dir(directory) do
+    if name ~= counted_batch and vim.startswith(name, prefix) then
+      count_acceptances(directory .. '/' .. name)
+    end
+  end
+  count_acceptances(path)
+  return true
+end)
+if not loaded then
+  vim.notify_once('Could not read completion history: ' .. tostring(load_err), vim.log.levels.WARN)
+end
+
 local function flush()
   if #pending == 0 then return end
   local data = table.concat(pending)
-  local fd, err = uv.fs_open(path, 'a', 384) -- 0600 for newly created logs
-  if fd then
-    local written
-    written, err = uv.fs_write(fd, data, -1)
+  local ok, err = with_log_lock(function()
+    local fd, open_err = uv.fs_open(path, 'a', 384)
+    if not fd then return nil, open_err end
+    local stat, stat_err = uv.fs_fstat(fd)
+    if not stat then
+      uv.fs_close(fd)
+      return nil, stat_err
+    end
+    local written, write_err = uv.fs_write(fd, data, -1)
+    if written and written < #data then
+      local restored, truncate_err = uv.fs_ftruncate(fd, stat.size)
+      if not restored then
+        pending = { data:sub(written + 1) }
+        write_err = truncate_err
+      end
+    end
     uv.fs_close(fd)
-    if written then pending = written == #data and {} or { data:sub(written + 1) } end
-    if written == #data then return end
+    return written == #data, write_err or 'short write'
+  end)
+  if ok then
+    pending = {}
+  else
+    vim.notify_once('Could not append to ' .. path .. ': ' .. tostring(err), vim.log.levels.WARN)
   end
-  vim.notify_once('Could not append to ' .. path .. ': ' .. (err or 'short write'), vim.log.levels.WARN)
 end
 
 local function log(record)
