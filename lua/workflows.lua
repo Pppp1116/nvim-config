@@ -403,12 +403,17 @@ function M.setup()
   vim.opt.autoread = true
   local group = vim.api.nvim_create_augroup('UserExternalReload', { clear = true })
   local jump_group = vim.api.nvim_create_augroup('UserCompilerOutputJump', { clear = true })
+  local browser_links = require('browser_links')
+  local function bind_output_jump(buf)
+    vim.keymap.set('n', 'gd', function()
+      if not browser_links.open_under_cursor() then M.jump_to_compiler_location() end
+    end, { buffer = buf, desc = 'Open web link or go to compiler source location' })
+  end
   vim.api.nvim_create_autocmd('FileType', {
     group = jump_group,
     pattern = 'qf',
     callback = function(event)
-      vim.keymap.set('n', 'gd', M.jump_to_compiler_location,
-        { buffer = event.buf, desc = 'Go to compiler source location' })
+      bind_output_jump(event.buf)
     end,
   })
   vim.api.nvim_create_autocmd('TermOpen', {
@@ -421,8 +426,7 @@ function M.setup()
       if cwd then cwd = vim.fs.normalize(cwd, { expand_env = false }) end
       vim.b[event.buf].compiler_terminal_cwd =
         cwd and vim.fn.isdirectory(cwd) == 1 and cwd or vim.fn.getcwd()
-      vim.keymap.set('n', 'gd', M.jump_to_compiler_location,
-        { buffer = event.buf, desc = 'Go to compiler source location' })
+      bind_output_jump(event.buf)
       if event.buf == vim.api.nvim_get_current_buf() then vim.cmd.startinsert() end
     end,
   })

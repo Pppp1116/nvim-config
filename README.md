@@ -18,7 +18,7 @@ and Space cf to format and save the current file.
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
-| gd / grr / K | Definition / references / documentation |
+| gd / grr / K | Open web link or go to definition / references / documentation |
 | Ctrl+O / Ctrl+I (Normal mode) | Go back / forward in Vim’s jumplist |
 | Space o / i | Go back / forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
@@ -114,10 +114,11 @@ the last lit test. Lit runs from the Git root using `build/bin/llvm-lit` or
 
 Successful builds clear old errors. Custom commands must emit compiler-style
 `file:line:column: message` output or another format supported by `errorformat`.
-In quickfix, press `gd` on an error or warning to open its source line. In a
-terminal running Cargo, press `Esc`, move to a `-->` or `:::` location (or nearby
-diagnostic text), then press `gd`. Relative terminal paths use the shell's current
-directory, including after `cd`. In source files, `gd` goes to definition.
+Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
+Neovim terminal buffer, press `Ctrl-\` followed by `Ctrl-N` to enter Normal mode
+first. In quickfix and terminal output, `gd` also jumps from compiler
+diagnostics to their source lines. Relative terminal paths use the shell's
+current directory, including after `cd`.
 
 ## Editing and completion
 

@@ -316,7 +316,13 @@ require('lazy').setup({
 local map = vim.keymap.set
 require('snippet_display').setup()
 local navigation = require('navigation_history')
+local browser_links = require('browser_links')
 navigation.setup()
+map('n', 'gd', function()
+  if not browser_links.open_under_cursor() then
+    vim.cmd.normal({ args = { vim.v.count1 .. 'gd' }, bang = true })
+  end
+end, { desc = 'Open web link or go to local declaration' })
 vim.api.nvim_create_user_command('Term', function()
   local fish = vim.fn.exepath('fish')
   if fish == '' then vim.cmd.terminal() else vim.cmd.terminal('exec ' .. vim.fn.shellescape(fish)) end
@@ -379,7 +385,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
     local function bind(key, action, desc)
       map('n', key, action, { buffer = event.buf, desc = desc })
     end
-    bind('gd', navigation.definition, 'Go to definition')
+    bind('gd', function()
+      if not browser_links.open_under_cursor() then navigation.definition() end
+    end, 'Open web link or go to definition')
     bind('grr', vim.lsp.buf.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
