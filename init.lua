@@ -194,9 +194,15 @@ require('lazy').setup({
     appearance = { nerd_font_variant = 'mono' },
     fuzzy = {
       implementation = 'rust',
-      frecency = { enabled = true },
-      use_proximity = true,
-      sorts = { 'exact', 'score', 'sort_text', 'label' },
+      frecency = { enabled = false },
+      use_proximity = false,
+      max_typos = 0,
+      sorts = function()
+        if vim.bo.filetype == 'rust' then
+          return { 'exact', 'sort_text', 'score', 'label' }
+        end
+        return { 'exact', 'score', 'sort_text', 'label' }
+      end,
     },
     sources = {
       default = { 'lsp', 'path', 'snippets', 'buffer' },

@@ -146,10 +146,11 @@ Tab accepts the first visible suggestion when none is selected. Shift+Tab goes
 back a placeholder. Right moves the cursor normally. Up and Down move the cursor
 when the completion menu is closed. Blink also completes commands and arguments
 in the `:` prompt.
-Exact matches rank first, followed by fuzzy scores that account for recent use
-and nearby words, then source ordering and labels. Deprecated Rust suggestions
-are hidden and completion docs show full function signatures. Type-directed term
-search is disabled because the installed
+Exact matches rank first. Rust uses the source's sort text before the fuzzy
+score, and other filetypes use the fuzzy score before sort text. Labels break
+ties. Fuzzy matching allows zero typos and ignores recent use and nearby words.
+Deprecated Rust suggestions are hidden, and completion docs show full function
+signatures. Type-directed term search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
 Accept a Rust LSP suggestion with Tab, or select it and press Enter. This inserts
 the symbol and its use statement. For an unresolved name, Space ra can offer an
