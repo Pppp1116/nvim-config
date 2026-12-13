@@ -17,6 +17,9 @@ local global = {
   gi = 'Toggle inline Git blame', dn = 'Debug step over',
   di = 'Debug step into', ['do'] = 'Debug step out',
   tt = 'Run current lit test',
+  v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
+  o = 'Go backward in the jumplist', i = 'Go forward in the jumplist',
+  O = 'Go back to previous file or definition origin', I = 'Go forward in file and definition history',
 }
 for key, description in pairs(global) do
   local item = mapping(key)
@@ -24,10 +27,42 @@ for key, description in pairs(global) do
 end
 
 local obsolete = { 'fS', 'ca', 'f', 'gB', 'hb', 'hs', 'hp', 'hd', 'ug', 'ub',
-  'd', 'q', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr' }
+  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr' }
 for _, key in ipairs(obsolete) do
   check(not mapping(key), 'obsolete or reserved global mapping: Space ' .. key)
 end
+
+local api = vim.api
+local function press(keys)
+  api.nvim_feedkeys(vim.keycode(keys), 'mx', false)
+end
+
+local ctrl_i = vim.fn.maparg('<C-i>', 'n', false, true).lhsraw
+check(ctrl_i and ctrl_i ~= vim.keycode('<Tab>'), 'Ctrl+I and Tab share a mapping')
+local left = api.nvim_get_current_win()
+press(' v')
+local upper_right = api.nvim_get_current_win()
+check(upper_right ~= left and api.nvim_win_get_position(upper_right)[2] > api.nvim_win_get_position(left)[2],
+  'Space v did not open a split to the right')
+press(' s')
+local lower_right = api.nvim_get_current_win()
+check(lower_right ~= upper_right and api.nvim_win_get_position(lower_right)[1] > api.nvim_win_get_position(upper_right)[1],
+  'Space s did not open a split below')
+for _, step in ipairs({ { '<C-i>', upper_right }, { '<C-k>', lower_right }, { '<C-i>', upper_right },
+  { '<C-j>', left }, { '<C-l>', upper_right } }) do
+  -- vim.keycode() folds Ctrl+I into the legacy Tab byte.
+  api.nvim_feedkeys(step[1] == '<C-i>' and ctrl_i or vim.keycode(step[1]), 'mx', false)
+  check(api.nvim_get_current_win() == step[2], step[1] .. ' focused the wrong split')
+end
+check(vim.fn.maparg('<C-h>', 'n') == '', 'old Ctrl+H split mapping is still defined')
+api.nvim_win_set_height(upper_right, 2)
+press(' =')
+check(math.abs(api.nvim_win_get_height(upper_right) - api.nvim_win_get_height(lower_right)) <= 1,
+  'Space = did not equalize split heights')
+press(' q')
+check(not api.nvim_win_is_valid(upper_right) and api.nvim_win_is_valid(lower_right),
+  'Space q did not close the current window')
+vim.cmd.only()
 
 local groups = {
   f = 'Find', r = 'Refactor', c = 'Code', g = 'Git', x = 'Diagnostics',

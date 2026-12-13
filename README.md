@@ -21,8 +21,8 @@ and Space cf to format and save the current file.
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | gd / grr / K | Open web link or go to definition / references / documentation |
-| Ctrl+O / Ctrl+I (Normal mode) | Go back / forward in Vim’s jumplist |
-| Space o / i | Go back / forward through file switches and definition jumps |
+| Space o / i | Go backward / forward in Neovim’s jumplist |
+| Space O / I | Go backward / forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
@@ -48,7 +48,9 @@ and Space cf to format and save the current file.
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
-| Ctrl+h/j/k/l | Move between editor splits, including from Oil |
+| Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
+| Space v / s | Split vertically / horizontally |
+| Space q / = | Close the current window / equalize split sizes |
 | `:term` | Open the interactive Fish terminal |
 | `jk` or Ctrl+\ then Ctrl+N (terminal) | Enter Normal mode to navigate terminal output |
 | Ctrl+D at an empty shell prompt | Exit the shell |
@@ -87,9 +89,12 @@ and Space cf to format and save the current file.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
-Space o and Space i follow a session history of file switches and definition
-jumps. Ctrl+O and Ctrl+I use the native jumplist. In-file motions leave the file
+Space o and Space i use the native jumplist. Space O and Space I follow a session
+history of file switches and definition jumps. In-file motions leave the file
 history intact. A new file switch or definition jump clears its forward history.
+Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
+sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
+protocol enabled by Neovim.
 Bracket motions use the available Tree-sitter captures in Rust, C, C++ and Lua.
 Where a motion is available, its buffer-local mapping takes precedence over the
 same Neovim shortcut. Use `:next` / `:previous` for the argument list,

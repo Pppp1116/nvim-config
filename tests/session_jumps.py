@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Ctrl-O cannot enter another process's ShaDa jump history."""
+"""Verify Space o cannot enter another process's ShaDa jump history."""
 
 import os
 from pathlib import Path

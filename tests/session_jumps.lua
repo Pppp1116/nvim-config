@@ -12,10 +12,10 @@ vim.api.nvim_create_autocmd('VimEnter', {
         assert(#vim.fn.getjumplist()[1] == 0, 'restored jumps survived startup')
         vim.cmd.edit(root .. '/first.lua')
         vim.cmd.edit(root .. '/second.lua')
-        vim.api.nvim_feedkeys('\15', 'nx', false)
-        assert(vim.api.nvim_buf_get_name(0) == root .. '/first.lua', 'Ctrl-O missed current-session jump')
-        vim.api.nvim_feedkeys('\15', 'nx', false)
-        assert(vim.api.nvim_buf_get_name(0) ~= root .. '/old.lua', 'Ctrl-O entered old session')
+        vim.api.nvim_feedkeys(' o', 'mx', false)
+        assert(vim.api.nvim_buf_get_name(0) == root .. '/first.lua', 'Space o missed current-session jump')
+        vim.api.nvim_feedkeys(' o', 'mx', false)
+        assert(vim.api.nvim_buf_get_name(0) ~= root .. '/old.lua', 'Space o entered old session')
       end
     end, debug.traceback)
     if not ok then vim.api.nvim_err_writeln(err) end

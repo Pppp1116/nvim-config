@@ -232,7 +232,6 @@ require('lazy').setup({
       columns = { 'icon' },
       keymaps = {
         ['<C-s>'] = false,
-        ['<C-h>'] = false,
         ['<C-l>'] = false,
         ['<leader>rn'] = {
           callback = function() require('workflows').rename_oil_entry() end,
@@ -473,10 +472,16 @@ map('n', '<Esc>', function()
 end, { desc = 'Close documentation or diagnostic popup, or clear search highlighting' })
 map('n', '<C-d>', function() popup.scroll('<C-d>') end, { desc = 'Scroll popup or editor down' })
 map('n', '<C-u>', function() popup.scroll('<C-u>') end, { desc = 'Scroll popup or editor up' })
-map('n', '<C-h>', '<C-w>h', { desc = 'Focus left split' })
-map('n', '<C-j>', '<C-w>j', { desc = 'Focus lower split' })
-map('n', '<C-k>', '<C-w>k', { desc = 'Focus upper split' })
+
+-- Split navigation and management in Normal mode.
+map('n', '<C-i>', '<C-w>k', { desc = 'Focus upper split' })
+map('n', '<C-k>', '<C-w>j', { desc = 'Focus lower split' })
+map('n', '<C-j>', '<C-w>h', { desc = 'Focus left split' })
 map('n', '<C-l>', '<C-w>l', { desc = 'Focus right split' })
+map('n', '<leader>v', '<C-w>v', { desc = 'Split vertically' })
+map('n', '<leader>s', '<C-w>s', { desc = 'Split horizontally' })
+map('n', '<leader>q', '<cmd>close<cr>', { desc = 'Close current window' })
+map('n', '<leader>=', '<C-w>=', { desc = 'Equalize split sizes' })
 
 -- Diagnostics and manual formatting.
 map('n', '<leader>xd', vim.diagnostic.open_float, { desc = 'Show diagnostic' })

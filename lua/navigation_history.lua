@@ -109,9 +109,13 @@ function M.setup()
       leaving = nil
     end,
   })
-  vim.keymap.set('n', '<leader>o', function() traverse(history, forward) end,
+  vim.keymap.set('n', '<leader>o', '<C-o>', { desc = 'Go backward in the jumplist' })
+  vim.keymap.set('n', '<leader>i', '<C-i>', { desc = 'Go forward in the jumplist' })
+  -- Neovim needs mappings for both keys to distinguish Tab from Ctrl+I.
+  vim.keymap.set('n', '<Tab>', '<C-i>', { desc = 'Go forward in the jumplist' })
+  vim.keymap.set('n', '<leader>O', function() traverse(history, forward) end,
     { desc = 'Go back to previous file or definition origin' })
-  vim.keymap.set('n', '<leader>i', function() traverse(forward, history) end,
+  vim.keymap.set('n', '<leader>I', function() traverse(forward, history) end,
     { desc = 'Go forward in file and definition history' })
 end
 
