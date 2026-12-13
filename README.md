@@ -39,7 +39,7 @@ and Space cf to format and save the current file.
 | Ctrl+Space | Open completion |
 | Down / Up or Ctrl+J / Ctrl+K | Next / previous completion suggestion |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
-| Tab | Accept a completion or advance to the next snippet placeholder |
+| Tab (Insert mode) | Accept a completion, advance a snippet, or move to or apply indentation |
 | Ctrl+E | Dismiss completion |
 | Ctrl+J / Ctrl+K in Telescope | Next / previous result |
 | Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
@@ -157,9 +157,12 @@ highlight, and the statusline shows `SELECT` while a placeholder is selected.
 Backspace clears the selected placeholder and keeps you in Insert mode. Tab
 accepts a selected suggestion or advances an active snippet. Outside a snippet,
 Tab accepts the first visible suggestion when none is selected. Shift+Tab goes
-back a placeholder. Right moves the cursor normally. Up and Down move the cursor
-when the completion menu is closed. Blink also completes commands and arguments
-in the `:` prompt.
+back a placeholder. With no completion or snippet action, Tab moves through
+leading whitespace to the first character of code or reindents a blank line
+using the buffer's indentation settings. Tab inserts normally after reaching
+the code. Use Ctrl+T and Ctrl+D to adjust indentation by hand. Right moves the
+cursor normally. Up and Down move the cursor when the completion menu is closed.
+Blink also completes commands and arguments in the `:` prompt.
 Exact matches rank first. Rust uses the source's sort text before the fuzzy
 score, and other filetypes use the fuzzy score before sort text. Labels break
 ties. Fuzzy matching allows zero typos and ignores recent use and nearby words.

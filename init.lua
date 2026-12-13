@@ -29,6 +29,7 @@ vim.opt.wrap = false
 vim.opt.expandtab = true
 vim.opt.shiftwidth = 4
 vim.opt.tabstop = 4
+vim.opt.autoindent = true
 vim.opt.updatetime = 250
 vim.opt.timeoutlen = 400
 vim.opt.completeopt = { 'menu', 'menuone', 'noselect' }
@@ -456,6 +457,34 @@ require('lazy').setup({
 local map = vim.keymap.set
 require('mode_colors').setup()
 require('snippet_display').setup()
+
+-- Blink uses this mapping after completion and snippet navigation decline Tab.
+map('i', '<Tab>', function()
+  if vim.fn.mode() ~= 'i' or vim.bo.buftype ~= '' or not vim.bo.modifiable then return '<Tab>' end
+  local line = vim.api.nvim_get_current_line()
+  local first = line:find('[^ \t]')
+  if first then
+    return vim.fn.col('.') < first and '<Cmd>normal! ^<CR>' or '<Tab>'
+  end
+
+  local option = vim.bo.indentexpr ~= '' and 'indentkeys' or vim.bo.cindent and 'cinkeys'
+  if option then
+    -- Let the configured indent expression or C indent handle the line.
+    local reindent = '<C-f><End>'
+    if vim.tbl_contains(vim.opt_local[option]:get(), '!^F') then return reindent end
+    return '<Cmd>setlocal ' .. option .. '+=!^F<CR>' .. reindent .. '<Cmd>setlocal ' .. option .. '-=!^F<CR>'
+  end
+
+  if not vim.bo.autoindent then return '<Tab>' end
+  local previous = vim.fn.line('.') - 1
+  local indent = vim.fn.getline(previous):match('^[ \t]*')
+  if vim.bo.expandtab and not vim.bo.copyindent then
+    indent = string.rep(' ', math.max(vim.fn.indent(previous), 0))
+  end
+  if line == indent then return '<End>' end
+  return '<Home>' .. string.rep('<Del>', #line) .. indent:gsub('\t', '<C-v><Tab>')
+end, { expr = true, desc = 'Move to code or reindent a blank line' })
+
 local navigation = require('navigation_history')
 local browser_links = require('browser_links')
 navigation.setup()
