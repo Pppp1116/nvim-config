@@ -9,6 +9,8 @@ vim.opt.signcolumn = 'auto:1-9'
 vim.opt.cursorline = true
 vim.opt.mouse = 'a'
 vim.opt.clipboard = ''
+
+-- Keep swap files and persistent undo in Neovim's state directory.
 vim.opt.swapfile = true
 vim.opt.undofile = true
 local swap_dir = vim.fn.stdpath('state') .. '/swap'
@@ -17,6 +19,7 @@ vim.opt.directory = { swap_dir .. '//' }
 local undo_dir = vim.fn.stdpath('state') .. '/undo'
 vim.fn.mkdir(undo_dir, 'p', 448) -- 0700
 vim.opt.undodir = undo_dir .. '//'
+
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.splitright = true
@@ -33,6 +36,7 @@ vim.opt.laststatus = 3
 vim.opt.showmode = false
 vim.opt.winborder = 'rounded'
 vim.opt.pumheight = 8
+
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   desc = 'Keep jump history local to this Neovim session',
@@ -48,6 +52,8 @@ vim.opt.shell = '/bin/sh'
 
 -- Use the user's Rust toolchain without changing the login shell.
 vim.env.PATH = vim.fn.expand('~/.cargo/bin') .. ':' .. vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
+
+-- Install lazy.nvim on first launch, then put it on the runtime path.
 local lazy = vim.fn.stdpath('data') .. '/lazy/lazy.nvim'
 if not vim.uv.fs_stat(lazy) then
   local result = vim.fn.system({ 'git', 'clone', '--filter=blob:none', '--branch=stable',
@@ -57,75 +63,110 @@ end
 vim.opt.rtp:prepend(lazy)
 
 require('lazy').setup({
-  { 'catppuccin/nvim', name = 'catppuccin', priority = 1000,
+  -- Colors, statusline, and editor integrations.
+  {
+    'catppuccin/nvim',
+    name = 'catppuccin',
+    priority = 1000,
     config = function()
       require('catppuccin').setup({ flavour = 'mocha' })
       vim.cmd.colorscheme('catppuccin')
-    end },
-  { 'nvim-lualine/lualine.nvim', opts = {
-    options = { theme = 'catppuccin-mocha', icons_enabled = false, globalstatus = true,
-      component_separators = '', section_separators = '' },
-    sections = {
-      lualine_a = { { 'mode', fmt = require('snippet_display').format_mode,
-        color = require('snippet_display').mode_color } },
-      lualine_b = { { 'branch', cond = function() return vim.o.columns >= 80 end } },
-      lualine_c = { { 'filename', path = 0 } },
-      lualine_x = {
-        { 'diff', cond = function() return vim.o.columns >= 100 end,
-          symbols = { added = '+', modified = '~', removed = '-' },
-          source = function()
-            local changes = vim.b.gitsigns_status_dict
-            if not changes then return nil end
-            return { added = changes.added, modified = changes.changed, removed = changes.removed }
-          end },
-        { 'diagnostics', cond = function() return vim.diagnostic.is_enabled() end,
-          sources = { 'nvim_diagnostic' }, sections = { 'error', 'warn' },
-          symbols = { error = 'E:', warn = 'W:' } },
+    end
+  },
+  {
+    'nvim-lualine/lualine.nvim',
+    opts = {
+      options = { theme = 'catppuccin-mocha', icons_enabled = false, globalstatus = true,
+        component_separators = '', section_separators = '' },
+      sections = {
+        lualine_a = { { 'mode', fmt = require('snippet_display').format_mode,
+          color = require('snippet_display').mode_color } },
+        lualine_b = { { 'branch', cond = function() return vim.o.columns >= 80 end } },
+        lualine_c = { { 'filename', path = 0 } },
+        lualine_x = {
+          { 'diff', cond = function() return vim.o.columns >= 100 end,
+            symbols = { added = '+', modified = '~', removed = '-' },
+            source = function()
+              local changes = vim.b.gitsigns_status_dict
+              if not changes then return nil end
+              return { added = changes.added, modified = changes.changed, removed = changes.removed }
+            end },
+          { 'diagnostics', cond = function() return vim.diagnostic.is_enabled() end,
+            sources = { 'nvim_diagnostic' }, sections = { 'error', 'warn' },
+            symbols = { error = 'E:', warn = 'W:' } },
+        },
+        lualine_y = { { 'filetype', cond = function() return vim.o.columns >= 80 end } },
+        lualine_z = { 'location', 'progress' },
       },
-      lualine_y = { { 'filetype', cond = function() return vim.o.columns >= 80 end } },
-      lualine_z = { 'location', 'progress' },
+      extensions = { 'oil', 'quickfix' },
     },
-    extensions = { 'oil', 'quickfix' },
-  } },
-  { 'lewis6991/gitsigns.nvim', opts = {
-    current_line_blame = false,
-    current_line_blame_opts = { delay = 1000, virt_text_pos = 'eol' },
-    current_line_blame_formatter = '  <author> · <author_time:%R> · <summary>',
-  } },
+  },
+  {
+    'lewis6991/gitsigns.nvim',
+    opts = {
+      current_line_blame = false,
+      current_line_blame_opts = { delay = 1000, virt_text_pos = 'eol' },
+      current_line_blame_formatter = '  <author> · <author_time:%R> · <summary>',
+    },
+  },
   { 'SmiteshP/nvim-navic', opts = { icons = { enabled = false } } },
   { 'tpope/vim-fugitive', cmd = { 'Git', 'G', 'Gdiffsplit', 'Gvdiffsplit', 'Gread', 'Gwrite' } },
-  { 'mg979/vim-visual-multi', branch = 'master',
+  {
+    'mg979/vim-visual-multi',
+    branch = 'master',
     keys = { { '<C-n>', mode = { 'n', 'x' } }, { '<C-Down>' }, { '<C-Up>' } },
-    init = function() vim.g.VM_leader = '\\' end },
-  { 'mfussenegger/nvim-dap', lazy = true,
-    config = function() require('workflows').setup_debugger() end },
-  { 'folke/which-key.nvim', opts = { spec = {
-    { '<leader>f', group = 'Find' },
-    { '<leader>r', group = 'Refactor' },
-    { '<leader>c', group = 'Code' },
-    { '<leader>g', group = 'Git' },
-    { '<leader>x', group = 'Diagnostics' },
-    { '<leader>b', group = 'Build and run' },
-    { '<leader>t', group = 'Tests' },
-    { '<leader>d', group = 'Debugger' },
-    { '<leader>u', group = 'Settings' },
-  } } },
+    init = function() vim.g.VM_leader = '\\' end
+  },
+  {
+    'mfussenegger/nvim-dap',
+    lazy = true,
+    config = function() require('workflows').setup_debugger() end
+  },
+  {
+    'folke/which-key.nvim',
+    opts = {
+      spec = {
+        { '<leader>f', group = 'Find' },
+        { '<leader>r', group = 'Refactor' },
+        { '<leader>c', group = 'Code' },
+        { '<leader>g', group = 'Git' },
+        { '<leader>x', group = 'Diagnostics' },
+        { '<leader>b', group = 'Build and run' },
+        { '<leader>t', group = 'Tests' },
+        { '<leader>d', group = 'Debugger' },
+        { '<leader>u', group = 'Settings' },
+      },
+    },
+  },
+
+  -- Editing, syntax highlighting, and structural navigation.
   { 'nvim-mini/mini.pairs', version = false, opts = {} },
   { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
-  { 'nvim-mini/mini.surround', version = false, opts = {},
+  {
+    'nvim-mini/mini.surround',
+    version = false,
+    opts = {},
     config = function(_, opts)
       require('mini.surround').setup(opts)
       require('surround_input').guard_special_keys()
-    end },
-  { 'folke/flash.nvim', lazy = false,
+    end,
+  },
+  {
+    'folke/flash.nvim',
+    lazy = false,
     opts = { modes = { char = { multi_line = false }, search = { enabled = false } } },
     keys = {
       { '<leader>j', function() require('flash').jump() end,
         mode = { 'n', 'x', 'o' }, desc = 'Flash jump' },
       { '<leader>J', function() require('flash').treesitter() end,
         mode = { 'n', 'x', 'o' }, desc = 'Flash syntax selection' },
-    } },
-  { 'nvim-treesitter/nvim-treesitter', branch = 'main', lazy = false, build = ':TSUpdate',
+    },
+  },
+  {
+    'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,
+    build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
         pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust' },
@@ -149,94 +190,134 @@ require('lazy').setup({
         end,
         desc = 'Use Tree-sitter indentation when a parser and indentation query are installed',
       })
-    end },
-  { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main', lazy = false,
+    end,
+  },
+  {
+    'nvim-treesitter/nvim-treesitter-textobjects',
+    branch = 'main',
+    lazy = false,
     dependencies = { 'nvim-treesitter/nvim-treesitter' },
-    config = function() require('structural_navigation').setup_motions() end },
-  { 'nvim-mini/mini.ai', version = false,
+    config = function() require('structural_navigation').setup_motions() end
+  },
+  {
+    'nvim-mini/mini.ai',
+    version = false,
     dependencies = { 'nvim-treesitter/nvim-treesitter-textobjects' },
-    config = function() require('structural_navigation').setup_textobjects() end },
-  { 'nvim-telescope/telescope.nvim', dependencies = { 'nvim-lua/plenary.nvim' }, opts = function()
-    local mappings = {
-      ['<C-j>'] = 'move_selection_next',
-      ['<C-k>'] = 'move_selection_previous',
-      ['<C-d>'] = 'preview_scrolling_down',
-      ['<C-u>'] = 'preview_scrolling_up',
-      ['<C-e>'] = 'close',
-      ['<esc>'] = 'close',
-      ['<CR>'] = 'select_default',
-    }
-    return { defaults = { mappings = { i = mappings, n = mappings } } }
-  end },
-  { 'stevearc/oil.nvim',
+    config = function() require('structural_navigation').setup_textobjects() end
+  },
+
+  -- Project search and file browsing.
+  {
+    'nvim-telescope/telescope.nvim',
+    dependencies = { 'nvim-lua/plenary.nvim' },
+    opts = function()
+      local mappings = {
+        ['<C-j>'] = 'move_selection_next',
+        ['<C-k>'] = 'move_selection_previous',
+        ['<C-d>'] = 'preview_scrolling_down',
+        ['<C-u>'] = 'preview_scrolling_up',
+        ['<C-e>'] = 'close',
+        ['<esc>'] = 'close',
+        ['<CR>'] = 'select_default',
+      }
+      return { defaults = { mappings = { i = mappings, n = mappings } } }
+    end,
+  },
+  {
+    'stevearc/oil.nvim',
     dependencies = { { 'nvim-mini/mini.icons', opts = {} } },
     opts = {
-    default_file_explorer = true,
-    -- File-extension and named-directory icons; Kitty bundles the symbol font.
-    columns = { 'icon' },
-    keymaps = { ['<C-s>'] = false, ['<C-h>'] = false, ['<C-l>'] = false },
-    view_options = { show_hidden = true },
-  } },
-  { 'saghen/blink.cmp', version = '1.*', opts = {
-    keymap = {
-      preset = 'default',
-      ['<C-n>'] = false,
-      ['<C-p>'] = false,
-      ['<C-y>'] = false,
-      ['<C-j>'] = { 'select_next', 'fallback' },
-      ['<C-k>'] = { 'select_prev', 'fallback' },
-      ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
-      ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
-      ['<CR>'] = { 'accept', 'fallback' },
-      ['<Tab>'] = { 'accept', 'snippet_forward', 'select_and_accept', 'fallback' },
-      ['<C-e>'] = { 'cancel', 'fallback' },
-    },
-    appearance = { nerd_font_variant = 'mono' },
-    fuzzy = {
-      implementation = 'rust',
-      frecency = { enabled = false },
-      use_proximity = false,
-      max_typos = 0,
-      sorts = function()
-        if vim.bo.filetype == 'rust' then
-          return { 'exact', 'sort_text', 'score', 'label' }
-        end
-        return { 'exact', 'score', 'sort_text', 'label' }
-      end,
-    },
-    sources = {
-      default = { 'lsp', 'path', 'snippets', 'buffer' },
-      -- Keep LSP suggestions first; fall back to words already in the buffer
-      -- when rust-analyzer has no result for an incomplete expression.
-      per_filetype = { rust = { 'lsp', 'path', 'buffer' } },
-      providers = {
-        lsp = { override = { execute = require('rust_parentheses').complete } },
+      default_file_explorer = true,
+      -- File-extension and named-directory icons; Kitty bundles the symbol font.
+      columns = { 'icon' },
+      keymaps = {
+        ['<C-s>'] = false,
+        ['<C-h>'] = false,
+        ['<C-l>'] = false,
+        ['<leader>rn'] = {
+          callback = function() require('workflows').rename_oil_entry() end,
+          mode = 'n',
+          desc = 'Rename file or directory',
+        },
+        ['jk'] = {
+          callback = function() require('workflows').save_current_file() end,
+          mode = 'n',
+          desc = 'Review pending filesystem changes',
+        },
       },
+      view_options = { show_hidden = true },
     },
-    completion = {
-      -- Auto-import edits arrive during completionItem/resolve. Allow busy
-      -- workspaces more than Blink's default 100 ms to return those edits.
-      accept = { resolve_timeout_ms = 1000 },
-      list = { max_items = 80, selection = { preselect = false, auto_insert = false } },
-      menu = { min_width = 16, max_height = 8, border = 'rounded',
-        draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'source_name' } },
-          components = { label = { width = { max = 36 } }, kind = { width = { max = 10 } },
-            source_name = { width = { max = 7 } } } } },
-      documentation = { auto_show = true, auto_show_delay_ms = 300,
-        window = { max_width = 60, max_height = 12, border = 'rounded' } },
-      ghost_text = { enabled = false },
-    },
-    signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
-    cmdline = {
-      keymap = { preset = 'inherit', ['<CR>'] = false },
+  },
+
+  -- Completion and language servers.
+  {
+    'saghen/blink.cmp',
+    version = '1.*',
+    opts = {
+      keymap = {
+        preset = 'default',
+        ['<C-n>'] = false,
+        ['<C-p>'] = false,
+        ['<C-y>'] = false,
+        ['<C-j>'] = { 'select_next', 'fallback' },
+        ['<C-k>'] = { 'select_prev', 'fallback' },
+        ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
+        ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
+        ['<CR>'] = { 'accept', 'fallback' },
+        ['<Tab>'] = { 'accept', 'snippet_forward', 'select_and_accept', 'fallback' },
+        ['<C-e>'] = { 'cancel', 'fallback' },
+      },
+      appearance = { nerd_font_variant = 'mono' },
+      fuzzy = {
+        implementation = 'rust',
+        frecency = { enabled = false },
+        use_proximity = false,
+        max_typos = 0,
+        sorts = function()
+          if vim.bo.filetype == 'rust' then
+            return { 'exact', 'sort_text', 'score', 'label' }
+          end
+          return { 'exact', 'score', 'sort_text', 'label' }
+        end,
+      },
+      sources = {
+        default = { 'lsp', 'path', 'snippets', 'buffer' },
+        -- Keep LSP suggestions first; fall back to words already in the buffer
+        -- when rust-analyzer has no result for an incomplete expression.
+        per_filetype = { rust = { 'lsp', 'path', 'buffer' } },
+        providers = {
+          lsp = { override = { execute = require('rust_parentheses').complete } },
+        },
+      },
       completion = {
-        list = { selection = { preselect = false, auto_insert = false } },
-        menu = { auto_show = true },
+        -- Auto-import edits arrive during completionItem/resolve. Allow busy
+        -- workspaces more than Blink's default 100 ms to return those edits.
+        accept = { resolve_timeout_ms = 1000 },
+        list = { max_items = 80, selection = { preselect = false, auto_insert = false } },
+        menu = { min_width = 16, max_height = 8, border = 'rounded',
+          draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'source_name' } },
+            components = { label = { width = { max = 36 } }, kind = { width = { max = 10 } },
+              source_name = { width = { max = 7 } } } } },
+        documentation = { auto_show = true, auto_show_delay_ms = 300,
+          window = { max_width = 60, max_height = 12, border = 'rounded' } },
         ghost_text = { enabled = false },
       },
+      signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
+      cmdline = {
+        keymap = { preset = 'inherit', ['<CR>'] = false },
+        completion = {
+          list = { selection = { preselect = false, auto_insert = false } },
+          menu = { auto_show = true },
+          ghost_text = { enabled = false },
+        },
+      },
     },
-  } },
-  { 'mrcjkb/rustaceanvim', version = '8.*', lazy = false, dependencies = { 'saghen/blink.cmp' },
+  },
+  {
+    'mrcjkb/rustaceanvim',
+    version = '8.*',
+    lazy = false,
+    dependencies = { 'saghen/blink.cmp' },
     init = function()
       vim.g.rustaceanvim = {
         tools = { code_actions = { ui_select_fallback = true } },
@@ -290,7 +371,9 @@ require('lazy').setup({
       }
     end,
   },
-  { 'neovim/nvim-lspconfig', dependencies = { 'saghen/blink.cmp' },
+  {
+    'neovim/nvim-lspconfig',
+    dependencies = { 'saghen/blink.cmp' },
     config = function()
       vim.lsp.config('clangd', {
         cmd = { 'clangd', '--background-index', '--clang-tidy', '--completion-style=detailed' },
@@ -311,14 +394,34 @@ require('lazy').setup({
       vim.lsp.enable('asm_lsp')
       vim.lsp.config('lua_ls', {
         capabilities = require('blink.cmp').get_lsp_capabilities(),
-        settings = { Lua = { diagnostics = { globals = { 'vim' } },
-          workspace = { checkThirdParty = false,
-            library = vim.api.nvim_get_runtime_file('', true) } } },
+        on_init = function(client)
+          local root = client.root_dir
+          local config_dir = vim.fn.stdpath('config')
+          if not root or vim.uv.fs_realpath(root) ~= vim.uv.fs_realpath(config_dir) then return end
+
+          client.settings = vim.tbl_deep_extend('force', client.settings, {
+            Lua = {
+              runtime = { version = 'LuaJIT', path = { 'lua/?.lua', 'lua/?/init.lua' } },
+              diagnostics = { globals = { 'vim' } },
+              workspace = {
+                checkThirdParty = false,
+                library = vim.api.nvim_get_runtime_file('', true),
+              },
+            },
+          })
+          client:notify('workspace/didChangeConfiguration', { settings = client.settings })
+        end,
       })
       vim.lsp.enable('lua_ls')
-    end },
-}, { install = { missing = false }, checker = { enabled = false }, change_detection = { notify = false } })
+    end,
+  },
+}, {
+  install = { missing = false },
+  checker = { enabled = false },
+  change_detection = { notify = false },
+})
 
+-- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
 require('snippet_display').setup()
 local navigation = require('navigation_history')
@@ -329,6 +432,8 @@ map('n', 'gd', function()
     vim.cmd.normal({ args = { vim.v.count1 .. 'gd' }, bang = true })
   end
 end, { desc = 'Open web link or go to local declaration' })
+
+-- Bare :term starts Fish. Explicit commands use the configured shell.
 vim.api.nvim_create_user_command('Term', function(opts)
   local command = opts.args
   if command == '' then
@@ -345,6 +450,8 @@ map('ca', 'term', function()
   return 'term'
 end, { expr = true, desc = 'Use the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
+
+-- Clipboard, saving, and file navigation.
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
@@ -358,6 +465,8 @@ map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })
+
+-- Let an open popup handle Escape and scrolling first.
 local popup = require('popup')
 map('n', '<Esc>', function()
   if not popup.close() then vim.cmd.nohlsearch() end
@@ -368,6 +477,8 @@ map('n', '<C-h>', '<C-w>h', { desc = 'Focus left split' })
 map('n', '<C-j>', '<C-w>j', { desc = 'Focus lower split' })
 map('n', '<C-k>', '<C-w>k', { desc = 'Focus upper split' })
 map('n', '<C-l>', '<C-w>l', { desc = 'Focus right split' })
+
+-- Diagnostics and manual formatting.
 map('n', '<leader>xd', vim.diagnostic.open_float, { desc = 'Show diagnostic' })
 local inline_diagnostic_options = { spacing = 2 }
 map('n', '<leader>xt', function()
@@ -387,6 +498,8 @@ vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert
 require('diagnostic_display').setup()
 require('mark_signs').setup()
 require('ui').setup()
+
+-- Install buffer-local mappings and enable features the client supports.
 vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('UserLsp', { clear = true }),
   callback = function(event)
@@ -429,5 +542,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end
   end,
 })
--- Blink handles automatic completion, signatures, snippets and popup sizing.
+
+-- Set up save, build, and debugger workflows.
 require('workflows').setup()
+require("completion_logger")

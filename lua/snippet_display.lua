@@ -55,11 +55,11 @@ function M.setup()
     return selecting_placeholder() and '<C-g>"_c' or '<BS>'
   end, { expr = true, desc = 'Clear snippet placeholder and keep typing' })
 
-  local leave_and_save = '<Esc><Cmd>lua require("workflows").save_all()<CR>'
-  vim.keymap.set('i', 'jk', leave_and_save, { desc = 'Leave Insert mode and save modified files' })
+  local leave_and_save = '<Esc><Cmd>lua require("workflows").save_current_file()<CR>'
+  vim.keymap.set('i', 'jk', leave_and_save, { desc = 'Leave Insert mode and save current file' })
   vim.keymap.set('s', 'jk', function()
     return selecting_placeholder() and leave_and_save or 'jk'
-  end, { expr = true, desc = 'Leave a selected snippet placeholder and save modified files' })
+  end, { expr = true, desc = 'Leave a selected snippet placeholder and save current file' })
 end
 
 return M

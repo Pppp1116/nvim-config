@@ -13,15 +13,17 @@ local function run()
   vim.opt.clipboard = ''
   vim.fn.mkdir(directory, 'p')
   local pending = directory .. '/pending.txt'
+  local folder = directory .. '/folder'
   local source = directory .. '/source.txt'
   vim.fn.writefile({ 'pending' }, pending)
   vim.fn.writefile({ 'original' }, source)
+  vim.fn.mkdir(folder)
 
   vim.cmd.Oil(vim.fn.fnameescape(directory))
   assert(vim.wait(1000, function() return vim.fn.search('pending.txt', 'nw') > 0 end), 'Oil did not load')
   local oil = api.nvim_get_current_buf()
   api.nvim_win_set_cursor(0, { vim.fn.search('pending.txt', 'nw'), 0 })
-  press('ddjkjk')
+  press('dd<Esc>')
   assert(vim.bo.modified and not confirmation_open(), 'leaving the listing in Normal mode opened confirmation')
 
   vim.cmd.edit(vim.fn.fnameescape(source))
@@ -35,6 +37,35 @@ local function run()
   press('n')
   assert(vim.wait(1000, function() return not confirmation_open() end), 'Oil confirmation did not cancel')
   assert(vim.fn.filereadable(pending) == 1, 'canceling confirmation did not preserve the file')
+
+  press('u')
+  api.nvim_win_set_cursor(0, { vim.fn.search('pending.txt', 'nw'), 0 })
+  press('<Space>rn<C-u>discard this name<C-c>')
+  assert(not vim.bo.modified, 'canceling Space rn changed the listing')
+  press('<Space>rn<C-u>Ricardo Cadiz.txt<CR>')
+  assert(vim.fn.search('Ricardo Cadiz.txt', 'nw') > 0, 'Space rn did not stage the file rename')
+  assert(vim.fn.filereadable(pending) == 1, 'typing the new name renamed the file on disk')
+
+  api.nvim_win_set_cursor(0, { vim.fn.search('folder/', 'nw'), 0 })
+  press('<Space>rn<C-u>new folder<CR>')
+  assert(vim.fn.search('new folder/', 'nw') > 0, 'Space rn did not stage the directory rename')
+  assert(vim.fn.isdirectory(folder) == 1, 'typing the new name renamed the directory on disk')
+
+  press('jk')
+  assert(vim.wait(1000, confirmation_open), 'Normal-mode jk did not open the Oil confirmation')
+  press('y')
+  assert(vim.wait(1000, function()
+    return vim.fn.filereadable(directory .. '/Ricardo Cadiz.txt') == 1
+      and vim.fn.isdirectory(directory .. '/new folder') == 1
+      and vim.fn.filereadable(pending) == 0 and vim.fn.isdirectory(folder) == 0
+      and vim.bo[oil].modifiable and not vim.bo[oil].modified
+  end), 'confirming jk did not save both renames')
+
+  press('onew file.txtjk')
+  assert(vim.wait(1000, confirmation_open), 'Insert-mode jk did not open the Oil confirmation')
+  press('y')
+  assert(vim.wait(1000, function() return vim.fn.filereadable(directory .. '/new file.txt') == 1 end),
+    'confirming Insert-mode jk did not save the new file')
 end
 
 vim.schedule(function()

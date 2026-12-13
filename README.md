@@ -2,7 +2,7 @@
 
 The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
 return to Normal mode from Insert mode or a selected snippet placeholder and
-save all modified files.
+save the current file. Escape returns to Normal mode without saving.
 Use Ctrl+S to save the current buffer, Space w to save modified files,
 and Space cf to format and save the current file.
 
@@ -11,6 +11,8 @@ and Space cf to format and save the current file.
 | Key | Action |
 | --- | --- |
 | Space Space | Oil file browser with file-type and named-folder icons (`-` goes to parent inside Oil) |
+| Space rn (Oil) | Stage a rename for the selected file or folder |
+| `jk` (Oil) | Review and save pending filesystem edits |
 | Space ff | Find files by name |
 | Space fg / fb | Search project / switch buffers |
 | ]b / [b | Next / previous listed buffer |
@@ -169,9 +171,9 @@ least 100 columns; branch and file type appear at 80 columns. Diagnostic counts
 include language server diagnostics and LLVM IR checks from `llvm-as`.
 Inline blame, when toggled on, appears after a short pause as author, relative
 date and commit summary at the end of the current line.
-Ctrl+S and `:w` save the current buffer. In Oil, they open a confirmation
-for pending filesystem edits. Space w saves modified named files and leaves
-pending Oil changes for review in Oil. Space cf waits up to one second per
+Ctrl+S and `:w` save the current buffer. In Oil, `jk`, Ctrl+S, and `:w`
+open a confirmation for pending filesystem edits. Space w saves modified named
+files and leaves pending Oil changes for review in Oil. Space cf waits up to one second per
 formatter and saves the result. Visual Multi uses its default backslash leader.
 Esc exits multicursor mode.
 Inline diagnostics stay visible and refresh while you type;
@@ -194,7 +196,9 @@ C and C++ use `clangd` from PATH. External tools are managed outside Neovim.
 clangd uses background indexing, clang-tidy diagnostics and detailed completions.
 Accepting a C/C++ completion can add the header clangd identifies for that symbol.
 Lua files use `lua-language-server` (`lua_ls`) from PATH for completion, diagnostics,
-and navigation of Neovim APIs.
+navigation, and formatting with Space cf. Neovim's own config uses LuaJIT and
+gets completion for the `vim` API and modules under `lua/`. Other Lua projects
+can set their runtime and libraries in a project-local `.luarc.json`.
 
 Rust uses Tree-sitter for syntax highlighting and structural editing, alongside
 rust-analyzer's semantic highlighting. C and C++ also use locally installed

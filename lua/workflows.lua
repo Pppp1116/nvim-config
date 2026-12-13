@@ -91,6 +91,50 @@ function M.build_root(start)
   return git_root or start
 end
 
+function M.save_current_file()
+  if vim.bo.filetype == 'oil' then
+    require('oil').save()
+  elseif vim.bo.buftype == '' and vim.api.nvim_buf_get_name(0) ~= '' then
+    vim.cmd.update()
+  end
+end
+
+function M.rename_oil_entry()
+  local api = vim.api
+  local buf = api.nvim_get_current_buf()
+  if not vim.bo[buf].modifiable then return end
+
+  local row = api.nvim_win_get_cursor(0)[1] - 1
+  local line = api.nvim_get_current_line()
+  local adapter = require('oil.util').get_adapter(buf)
+  if not adapter then return end
+  local columns = require('oil.columns').get_supported_columns(adapter)
+  local entry = require('oil.mutator.parser').parse_line(adapter, line, columns)
+  if not entry or not entry.entry or entry.data.id == 0 then return end
+
+  -- Keep Oil's entry ID, metadata columns, and any directory or symlink suffix.
+  local old_name = entry.data.name
+  local start_col = entry.ranges.name[1]
+  if not old_name or old_name == '' then return end
+  local end_col = start_col + #old_name
+  if line:sub(start_col + 1, end_col) ~= old_name then return end
+  local changedtick = api.nvim_buf_get_changedtick(buf)
+  vim.ui.input({ prompt = 'Rename to: ', default = old_name }, function(name)
+    if not name or name == '' or name == old_name then return end
+    if name ~= vim.trim(name) or name == '.' or name == '..' or name:find('[/%z\r\n]')
+      or (entry.data.link_target and name:find(' -> ', 1, true)) then
+      vim.notify('Enter a valid filename', vim.log.levels.WARN)
+      return
+    end
+    if not api.nvim_buf_is_loaded(buf) or not vim.bo[buf].modifiable
+      or api.nvim_buf_get_changedtick(buf) ~= changedtick then
+      vim.notify('Oil listing changed during rename', vim.log.levels.WARN)
+      return
+    end
+    api.nvim_buf_set_text(buf, row, start_col, row, end_col, { name })
+  end)
+end
+
 function M.save_all()
   local failures = {}
   for _, info in ipairs(vim.fn.getbufinfo({ bufloaded = 1, bufmodified = 1 })) do
