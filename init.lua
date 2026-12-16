@@ -144,7 +144,25 @@ require('lazy').setup({
   },
 
   -- Editing, syntax highlighting, and structural navigation.
-  { 'nvim-mini/mini.pairs', version = false, opts = {} },
+  {
+    'nvim-mini/mini.pairs',
+    version = false,
+    opts = {},
+    config = function(_, opts)
+      local pairs = require('mini.pairs')
+      pairs.setup(opts)
+      local cr = pairs.cr
+      pairs.cr = function(key)
+        local keys = cr(key)
+        if vim.bo.filetype == 'rust' and keys ~= (key or vim.keycode('<CR>')) then
+          -- Rust's indent script sees the closer as a continuation until
+          -- MiniPairs has finished splitting the pair across three lines.
+          return keys .. vim.keycode('<Cmd>lua require("rust_parentheses").reindent_split_close()<CR>')
+        end
+        return keys
+      end
+    end,
+  },
   { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
   {
     'nvim-mini/mini.surround',

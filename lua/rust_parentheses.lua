@@ -86,4 +86,14 @@ function M.complete(source, context, item, done, apply)
   return source:execute(context, item, done, apply)
 end
 
+function M.reindent_split_close()
+  local win = vim.api.nvim_get_current_win()
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local close = vim.fn.getline(cursor[1] + 1):match('^%s*(.)')
+  if close ~= ')' and close ~= ']' and close ~= '}' then return end
+  vim.api.nvim_win_set_cursor(win, { cursor[1] + 1, 0 })
+  vim.cmd('keepjumps normal! ==')
+  vim.api.nvim_win_set_cursor(win, cursor)
+end
+
 return M
