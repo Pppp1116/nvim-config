@@ -626,4 +626,3 @@ vim.api.nvim_create_autocmd('LspAttach', {
 
 -- Set up save, build, and debugger workflows.
 require('workflows').setup()
-require("completion_logger")
