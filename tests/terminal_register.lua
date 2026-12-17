@@ -48,8 +48,13 @@ local function run()
   api.nvim_paste('line one\nline two', false, -1)
   assert(received == start .. 'line one\nline two' .. finish, 'ordinary terminal paste changed')
   assert(vim.fn.getreg('"') == 'first line\nsecond line\n', 'paste changed the unnamed register')
+  assert(vim.o.timeoutlen == 150, 'mapping timeout is not 150 ms')
+  local jj = vim.fn.maparg('jj', 't', false, true)
+  assert(jj.rhs == 'jj' and jj.noremap == 1, 'terminal jj must be a nonrecursive literal mapping')
+  expect_input('jj', 'jj')
   api.nvim_input('jk')
   wait_for(function() return api.nvim_get_mode().mode == 'nt' end, 'could not leave Terminal mode')
+  assert(received == 'jj', 'jk sent characters to the terminal')
 end
 
 local test = coroutine.create(run)

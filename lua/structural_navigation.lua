@@ -79,6 +79,11 @@ function M.setup_textobjects()
       }),
     },
   })
+  require('which_key_menu').setup_textobjects(ai.config, {
+    a = 'Argument or parameter',
+    F = { 'Function definition', 'Function body' },
+    ['='] = { 'Assignment', 'Assignment right-hand side' },
+  })
 end
 
 function M.setup_motions()

@@ -5,7 +5,7 @@ vim.g.maplocalleader = ' '
 vim.opt.termguicolors = true
 vim.opt.number = true
 vim.opt.relativenumber = true
-vim.opt.signcolumn = 'auto:1-9'
+vim.opt.signcolumn = 'yes:2'
 vim.opt.cursorline = true
 vim.opt.mouse = 'a'
 vim.opt.clipboard = ''
@@ -34,7 +34,7 @@ vim.opt.shiftwidth = 4
 vim.opt.tabstop = 4
 vim.opt.autoindent = true
 vim.opt.updatetime = 250
-vim.opt.timeoutlen = 400
+vim.opt.timeoutlen = 150
 vim.opt.completeopt = { 'menu', 'menuone', 'noselect' }
 vim.opt.laststatus = 3
 vim.opt.showmode = false
@@ -129,6 +129,9 @@ require('lazy').setup({
   {
     'folke/which-key.nvim',
     opts = {
+      win = { no_overlap = false }, -- Prevent cursor position from shrinking the popup.
+      filter = require('which_key_menu').filter,
+      sort = { require('which_key_menu').priority, 'local', 'order', 'group', 'alphanum', 'mod' },
       spec = {
         { '<leader>f', group = 'Find' },
         { '<leader>r', group = 'Refactor' },
@@ -517,6 +520,7 @@ map('ca', 'term', function()
   return 'term'
 end, { expr = true, desc = 'Use the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
+map('t', 'jj', 'jj', { remap = false, desc = 'Send jj to terminal immediately' })
 for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-.*+:%#/_'):gmatch('.') do
   map('t', '<C-r>' .. register, function()
     local text = vim.fn.getreg(register)

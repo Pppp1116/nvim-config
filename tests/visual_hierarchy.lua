@@ -27,7 +27,7 @@ local function highlights(expect_mocha)
   local trailing = hl('UserTrailingWhitespace')
   assert(trailing.sp == 0xf38ba8 and trailing.underline, 'wrong trailing whitespace indicator')
   assert(hl('WinSeparator').fg == 0x7f849c, 'wrong split separator color')
-  assert(vim.wo.signcolumn == 'auto:1-9', 'sign column changed')
+  assert(vim.wo.signcolumn == 'yes:2', 'sign column should reserve two slots')
 
   local normal, inactive = hl('Normal'), hl('NormalNC')
   assert(inactive.fg == normal.fg, 'inactive text has a different foreground')
