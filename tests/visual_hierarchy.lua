@@ -14,11 +14,22 @@ local function highlights(expect_mocha)
     local hints = hl('LspInlayHint')
     assert(hints.fg == rgb(mocha.overlay0) and hints.bg == nil,
       'inlay hints should use the muted Mocha foreground without a background')
+    assert(hl('UserParameterInlayHint').fg == rgb(mocha.overlay1), 'parameter hint color')
+    assert(hl('UserTypeInlayHint').fg == rgb(mocha.subtext0), 'type hint color')
+    assert(hl('@variable.parameter').fg == rgb(mocha.text), 'parameter name color')
+    assert(hl('@lsp.type.parameter').fg == rgb(mocha.text), 'semantic parameter name color')
+    assert(hl('@variable.member').fg == rgb(mocha.lavender), 'member name color')
+    assert(hl('@lsp.type.property').fg == rgb(mocha.lavender), 'semantic member name color')
+    assert(hl('@punctuation.bracket').fg == rgb(mocha.overlay2), 'bracket color')
+    assert(hl('@comment').fg == rgb(mocha.overlay1) and hl('@comment').italic, 'comment style')
+    assert(hl('@operator').fg == rgb(mocha.sky), 'operator color')
     local brackets = hl('MatchParen')
     assert(brackets.fg == rgb(mocha.peach) and brackets.bg == rgb(colors.darken(mocha.surface1, 0.70, mocha.base))
       and brackets.bold, 'matching brackets should use Catppuccin Mocha colors')
   end
-  assert(hl('LspInlayHint').bg == nil, 'inlay hints must inherit the background after colorscheme changes')
+  for _, name in ipairs({ 'LspInlayHint', 'UserParameterInlayHint', 'UserTypeInlayHint' }) do
+    assert(hl(name).bg == nil, 'inlay hints must inherit the background after colorscheme changes')
+  end
   for _, name in ipairs({ 'CurSearch', 'IncSearch' }) do
     local current = hl(name)
     assert(current.fg == 0x1e1e2e and current.bg == 0xf9e2af and current.bold, 'wrong current search highlight')

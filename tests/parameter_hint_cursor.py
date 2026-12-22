@@ -159,6 +159,10 @@ with tempfile.TemporaryDirectory(prefix="nvim-hints-") as home:
         assert len(marks) == 6, marks
         assert [mark[3]["right_gravity"] for mark in marks[:4]] == [False, False, True, True], marks
         assert sorted(mark[3]["right_gravity"] for mark in marks[4:]) == [False, True], marks
+        roles = {chunk[0]: chunk[1] for mark in marks for chunk in mark[3]["virt_text"] if len(chunk) > 1}
+        assert roles["value:"] == roles["other:"] == roles["arg:"] == "UserParameterInlayHint", roles
+        assert roles[": i32"] == roles["type:"] == "UserTypeInlayHint", roles
+        assert roles[" unknown"] == "LspInlayHint", roles
         lua("vim.api.nvim_win_set_cursor(0, {2,5})")
         request("nvim_input", "i")
         assert_cursor("let a", ": i32")

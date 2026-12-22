@@ -111,6 +111,24 @@ local function highlights()
   hint.bg = nil
   vim.api.nvim_set_hl(0, 'LspInlayHint', hint)
 
+  if vim.g.colors_name == 'catppuccin-mocha' then
+    -- Give structure and annotations less visual weight than executable code.
+    for _, group in ipairs({ '@punctuation.delimiter', '@punctuation.bracket', '@punctuation.special' }) do
+      vim.api.nvim_set_hl(0, group, { fg = palette.overlay2 })
+    end
+    vim.api.nvim_set_hl(0, '@operator', { fg = palette.sky })
+    vim.api.nvim_set_hl(0, '@comment', { fg = palette.overlay1, italic = true })
+    vim.api.nvim_set_hl(0, '@variable.parameter', { fg = palette.text })
+    vim.api.nvim_set_hl(0, '@variable.member', { fg = palette.lavender })
+    vim.api.nvim_set_hl(0, '@lsp.type.parameter', { link = '@variable.parameter' })
+    vim.api.nvim_set_hl(0, '@lsp.type.property', { link = '@variable.member' })
+    vim.api.nvim_set_hl(0, 'UserParameterInlayHint', { fg = palette.overlay1 })
+    vim.api.nvim_set_hl(0, 'UserTypeInlayHint', { fg = palette.subtext0 })
+  else
+    vim.api.nvim_set_hl(0, 'UserParameterInlayHint', { link = 'LspInlayHint' })
+    vim.api.nvim_set_hl(0, 'UserTypeInlayHint', { link = 'LspInlayHint' })
+  end
+
   local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
   if normal.bg then
     -- NormalNC shades background cells only and leaves syntax colors intact.

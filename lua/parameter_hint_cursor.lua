@@ -25,6 +25,12 @@ function M.patch(source)
     },
     { 'hint_virtual_texts[hint.position.character] = vt', 'texts[hint.position.character] = vt' },
     {
+      "vt[#vt + 1] = { text, 'LspInlayHint' }",
+      "local group = hint.kind == 2 and 'UserParameterInlayHint'\n"
+        .. "              or hint.kind == 1 and 'UserTypeInlayHint' or 'LspInlayHint'\n"
+        .. "            vt[#vt + 1] = { text, group }",
+    },
+    {
       ([[        for pos, vt in pairs(hint_virtual_texts) do
           api.nvim_buf_set_extmark(%s, lnum, pos, {
             virt_text_pos = 'inline',
