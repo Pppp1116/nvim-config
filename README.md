@@ -20,13 +20,13 @@ and Space cf to format and save the current file.
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
-| gd / grr / K | Open web link or go to definition / references / documentation |
+| gd / grr / K | Open link or go to definition / references / documentation |
 | Space o / i | Go backward / forward in Neovim’s jumplist |
 | Ctrl+L / Ctrl+O / Space O | Go backward through file switches and definition jumps |
 | Space I | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
-| Space rn / ra | Rename symbol / code action |
+| Space rn / ra | Rename symbol and save affected files / code action |
 | Space br / tt (Rust) | Rust run targets / tests |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
@@ -67,7 +67,9 @@ and Space cf to format and save the current file.
 | Space gs / gp / gh | Stage hunk / preview hunk / blame current line |
 | Space gd | Diff the current file against the Git index with Gitsigns |
 | Space bb / bc / bs | Build or repeat / set build command / stop build |
-| Space tt / tr | Run current LLVM lit test / repeat last lit test; in Rust files, Space tt opens testables |
+| Space tt / tr | Run current LLVM lit test / repeat; in Rust files, choose or repeat a Nextest test |
+| Space td / tc (Rust) | Debug a selected Nextest test using GDB DAP / record it with rr |
+| Space tp / tg / ts (Rust) | Replay a recorded test / interactive GDB / trace failed I/O with strace |
 | Space bo, ]q / [q | Open quickfix, next / previous build error |
 | gd in quickfix or terminal Normal mode | Open the source line from compiler output |
 | Space db / dc / dt | Breakpoint / debug continue / terminate |
@@ -138,6 +140,16 @@ underline, and splits use brighter separators.
 
 ## Build and test
 
+Rust test discovery uses `cargo nextest list` and offers the binary ID and full test name, so similarly named tests stay separate. Use `:RustTest [name]`, `:RustTestDebug [name]`, `:RustTestRecord [name]`, `:RustTestGdb [name]`, `:RustTestStrace [name]`, and `:RustTestReplay [trace]`. `:RustTestRepeat` rediscovers the previous test before running its last action. `:RustTestDebug` retains Nextest's test environment while using Neovim's existing GDB DAP interface. Terminal actions use a horizontal output pane and save rr traces for replay even when the selected test fails. The original `:RustLsp testables` command is still available.
+
+Rust GDB loads a read-only printer from `~/.config/gdb/rust_dev.py` for
+`PathBuf`, borrowed `Path` and `OsStr` values, and common Linux I/O error
+representations. It displays the type of arbitrary erased errors when debug
+symbols identify it. GDB and rr helpers request full debug information for
+Rust builds unless the environment already sets a profile override.
+
+For a failed Rust `unwrap()` in rr replay, enter `rust-unwrap`, then `continue`. Use `rr-origin FUNCTION` to reverse to a known error-producing operation and show its call stack. For a missing file on Linux, `:RustTestStrace` can identify the failed syscall, followed by `rr-origin __libc_open64` (or `rr-origin std::sys::fs::unix::File::open_c`). `rr` does not support GDB syscall catchpoints during replay. For errors that never involve a syscall, reverse-step through the Rust call chain or watch the error's storage.
+
 Builds save modified named files, run asynchronously from the build root, and fill
 quickfix with compiler output. Defaults are `cargo build --message-format=short`,
 `cmake --build build` (when configured), or `make`. Use `:Build your command` or
@@ -153,10 +165,12 @@ the last lit test. Lit runs from the Git root using `build/bin/llvm-lit` or
 
 Successful builds clear old errors. Custom commands must emit compiler-style
 `file:line:column: message` output or another format supported by `errorformat`.
-Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
-Neovim terminal buffer, press `jk` to enter Normal mode first. In quickfix and
-terminal output, `gd` also jumps from compiler diagnostics to their source
-lines. Relative terminal paths use the shell's current directory, including
+Press `gd` on an HTTP or HTTPS link to open it in your default browser. Markdown
+file links open relative to the Markdown file, with `#L20` and `#L20-L32`
+fragments jumping to line 20. In a Neovim terminal buffer, press `jk` to enter
+Normal mode first. In quickfix and terminal output, `gd` also jumps from
+compiler diagnostics to their source lines. Relative terminal paths use the
+shell's current directory, including
 after `cd`.
 
 ## Editing and completion
@@ -174,7 +188,7 @@ In Terminal mode, press Ctrl+R followed by a register name to paste it at the
 prompt. Use `"` for the unnamed register or `+` / `*` to explicitly paste from
 the system clipboard. Register paste joins multiple lines with spaces and
 omits trailing line breaks, so the shell waits for you to press Enter.
-Ctrl+R on its own reaches the terminal program after Neovim's mapping timeout.
+Ctrl+R alone reaches Fish after a 150 ms chord timeout. Insert, Select and Terminal mode use this short timeout; Normal mode retains 400 ms for leader mappings.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
@@ -191,9 +205,11 @@ using the buffer's indentation settings. Tab inserts normally after reaching
 the code. Use Ctrl+T and Ctrl+D to adjust indentation by hand. Right moves the
 cursor normally. Up and Down move the cursor when the completion menu is closed.
 Blink also completes commands and arguments in the `:` prompt.
-Exact matches rank first. Rust uses the source's sort text before the fuzzy
-score, and other filetypes use the fuzzy score before sort text. Labels break
-ties. Fuzzy matching allows zero typos and ignores recent use and nearby words.
+Exact matches rank first. Language completion uses Blink's fuzzy score before
+the language server's sort text, with a nearby-word boost and one typo allowed
+per four typed characters. Rust additionally combines the fuzzy score with a
+smaller rust-analyzer relevance bonus. Command-line and special-buffer
+completion keep strict matching. Recent use is disabled for all files.
 Deprecated Rust suggestions are hidden, and completion docs show full function
 signatures. Type-directed term search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.

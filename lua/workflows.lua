@@ -135,11 +135,11 @@ function M.rename_oil_entry()
   end)
 end
 
-function M.save_all()
+function M.save_all(filter)
   local failures = {}
   for _, info in ipairs(vim.fn.getbufinfo({ bufloaded = 1, bufmodified = 1 })) do
     local bufnr = info.bufnr
-    if vim.api.nvim_buf_is_loaded(bufnr) then
+    if vim.api.nvim_buf_is_loaded(bufnr) and (not filter or filter(bufnr)) then
       local buftype = vim.bo[bufnr].buftype
       local name = vim.api.nvim_buf_get_name(bufnr)
       if name ~= '' and (buftype == '' or buftype == 'acwrite') and vim.bo[bufnr].filetype ~= 'oil' then
@@ -155,10 +155,24 @@ function M.save_all()
   return true
 end
 
+local rename_handler = vim.lsp.handlers['textDocument/rename']
+local function rename_and_save(err, result, ctx, config)
+  if err or not result then return rename_handler(err, result, ctx, config) end
+
+  -- The rename response may edit buffers that were never opened in a window.
+  local ticks = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    ticks[buf] = vim.api.nvim_buf_get_changedtick(buf)
+  end
+  rename_handler(err, result, ctx, config)
+  M.save_all(function(buf) return ticks[buf] ~= vim.api.nvim_buf_get_changedtick(buf) end)
+end
+
 local function source_location(text)
   -- Keep spaces inside filenames; only trim diagnostic prefixes and outer padding.
   text = text:gsub('\27%[[%d;]*m', '')
   text = text:gsub('^%s*%-%->%s*', ''):gsub('^%s*:::%s*', '')
+  text = text:gsub('^%s*Location:%s+', '')
   text = vim.trim(text)
   local path, line, column = text:match('^(.-)|(%d+)%s+col%s+(%d+)|')
   if not path then path, line, column = text:match('^(.-)|(%d+)|%s*(%d+)') end
@@ -411,6 +425,7 @@ end
 
 function M.setup_debugger()
   local dap = require('dap')
+  require('rust_tests').setup_adapter(dap)
   dap.adapters.lldb = function(callback)
     local command = vim.fn.exepath('lldb-dap')
     if command == '' then
@@ -522,6 +537,7 @@ end
 
 function M.setup()
   vim.opt.autoread = true
+  vim.lsp.handlers['textDocument/rename'] = rename_and_save
   local group = vim.api.nvim_create_augroup('UserExternalReload', { clear = true })
   local jump_group = vim.api.nvim_create_augroup('UserCompilerOutputJump', { clear = true })
   local browser_links = require('browser_links')
@@ -586,6 +602,7 @@ function M.setup()
   vim.api.nvim_create_user_command('Test', function(opts) M.test(opts.args) end,
     { nargs = '?', complete = 'file', force = true })
   vim.api.nvim_create_user_command('TestRepeat', M.repeat_test, { force = true })
+  require('rust_tests').setup()
   local map = vim.keymap.set
   map('n', '<leader>gg', '<cmd>Git<cr>', { desc = 'Git status' })
   map('n', '<leader>gb', '<cmd>Telescope git_branches<cr>', { desc = 'Git branches' })

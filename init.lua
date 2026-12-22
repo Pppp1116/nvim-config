@@ -3,6 +3,7 @@ vim.lsp.log.set_level(vim.lsp.log.levels.ERROR)
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 vim.opt.termguicolors = true
+vim.opt.guifont = 'IosevkaTerm Nerd Font Mono:h13'
 vim.opt.number = true
 vim.opt.relativenumber = true
 vim.opt.signcolumn = 'yes:2'
@@ -34,7 +35,23 @@ vim.opt.shiftwidth = 4
 vim.opt.tabstop = 4
 vim.opt.autoindent = true
 vim.opt.updatetime = 250
-vim.opt.timeoutlen = 150
+vim.opt.timeoutlen = 400
+-- Keep leader chords comfortable while shortening literal-key ambiguity in
+-- Insert, snippet Select, and Terminal modes. Preserve the user's chords.
+local normal_timeout
+vim.api.nvim_create_autocmd('ModeChanged', {
+  group = vim.api.nvim_create_augroup('UserTypingTimeout', { clear = true }),
+  callback = function()
+    local typing = vim.v.event.new_mode:match('^[its]') ~= nil
+    if typing and normal_timeout == nil then
+      normal_timeout = vim.o.timeoutlen
+      vim.o.timeoutlen = math.min(normal_timeout, 150)
+    elseif not typing and normal_timeout ~= nil then
+      vim.o.timeoutlen = normal_timeout
+      normal_timeout = nil
+    end
+  end,
+})
 vim.opt.completeopt = { 'menu', 'menuone', 'noselect' }
 vim.opt.laststatus = 3
 vim.opt.showmode = false
@@ -129,6 +146,8 @@ require('lazy').setup({
   {
     'folke/which-key.nvim',
     opts = {
+      -- Keep the surround prefix active while waiting for the next key.
+      triggers = { { '<auto>', mode = 'nxso' }, { 's', mode = 'nx' } },
       win = { no_overlap = false }, -- Prevent cursor position from shrinking the popup.
       filter = require('which_key_menu').filter,
       sort = { require('which_key_menu').priority, 'local', 'order', 'group', 'alphanum', 'mod' },
@@ -250,7 +269,15 @@ require('lazy').setup({
         ['<esc>'] = 'close',
         ['<CR>'] = 'select_default',
       }
-      return { defaults = { mappings = { i = mappings, n = mappings } } }
+      return {
+        defaults = { mappings = { i = mappings, n = mappings } },
+        pickers = {
+          live_grep = {
+            prompt_title = 'Live Ripgrep',
+            additional_args = function() return { '--fixed-strings' } end,
+          },
+        },
+      }
     end,
   },
   {
@@ -305,13 +332,8 @@ require('lazy').setup({
         implementation = 'rust',
         frecency = { enabled = false },
         use_proximity = false,
-        max_typos = 0,
-        sorts = function()
-          if vim.bo.filetype == 'rust' then
-            return { 'exact', 'sort_text', 'score', 'label' }
-          end
-          return { 'exact', 'score', 'sort_text', 'label' }
-        end,
+        max_typos = require('completion_ranking').max_typos,
+        sorts = require('completion_ranking').sorts,
       },
       sources = {
         default = { 'lsp', 'path', 'snippets', 'buffer' },
@@ -366,6 +388,16 @@ require('lazy').setup({
               local rust_analyzer = result.stdout and vim.trim(result.stdout) or ''
               if result.code == 0 and vim.fn.executable(rust_analyzer) == 1 then
                 return { rust_analyzer }
+              end
+              -- Custom toolchains (such as esp) may not ship rust-analyzer.
+              -- Run the stable server directly while leaving Cargo's project toolchain selection intact.
+              local fallback = vim.system({ 'rustup', 'which', '--toolchain', 'stable', 'rust-analyzer' },
+                { cwd = cwd, text = true }):wait()
+              local stable_analyzer = fallback.stdout and vim.trim(fallback.stdout) or ''
+              if fallback.code == 0 and vim.fn.executable(stable_analyzer) == 1 then
+                vim.notify('Using stable rust-analyzer; if supported, install the matching component with rustup component add rust-analyzer',
+                  vim.log.levels.WARN)
+                return { stable_analyzer }
               end
               vim.notify('Install rust-analyzer for the project toolchain with rustup component add rust-analyzer',
                 vim.log.levels.ERROR)
@@ -466,6 +498,8 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+-- Reserve Handy's global transcription shortcut in every editing mode.
+map({ 'n', 'x', 's', 'o', 'i', 'c', 't' }, '<D-f>', '<Nop>', { desc = 'Reserved for Handy transcription' })
 map('x', '<', '<gv', { desc = 'Shift selection left and reselect' })
 map('x', '>', '>gv', { desc = 'Shift selection right and reselect' })
 require('mode_colors').setup()
@@ -505,7 +539,7 @@ map('n', 'gd', function()
   if not browser_links.open_under_cursor() then
     navigation.local_definition()
   end
-end, { desc = 'Open web link or go to local declaration' })
+end, { desc = 'Open link or go to local declaration' })
 
 -- Bare :term starts Fish. Explicit commands use the configured shell.
 vim.api.nvim_create_user_command('Term', function(opts)
@@ -543,7 +577,7 @@ map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current b
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
-map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
+map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Live Ripgrep (literal text)' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
@@ -605,7 +639,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end
     bind('gd', function()
       if not browser_links.open_under_cursor() then navigation.definition() end
-    end, 'Open web link or go to definition')
+    end, 'Open link or go to definition')
     bind('grr', vim.lsp.buf.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
@@ -621,7 +655,13 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end, 'Toggle type hints')
     if client and client.name == 'rust-analyzer' then
       bind('<leader>br', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
-      bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests')
+      bind('<leader>tt', '<cmd>RustTest<cr>', 'Rust tests')
+      bind('<leader>tr', '<cmd>RustTestRepeat<cr>', 'Repeat last Rust test')
+      bind('<leader>td', '<cmd>RustTestDebug<cr>', 'Debug Rust test')
+      bind('<leader>tc', '<cmd>RustTestRecord<cr>', 'Record Rust test with rr')
+      bind('<leader>tp', '<cmd>RustTestReplay<cr>', 'Replay Rust test with rr')
+      bind('<leader>tg', '<cmd>RustTestGdb<cr>', 'Rust test in interactive GDB')
+      bind('<leader>ts', '<cmd>RustTestStrace<cr>', 'Trace failed I/O in Rust test')
       bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro')
       bind('<leader>xe', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
       bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')

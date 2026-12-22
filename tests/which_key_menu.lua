@@ -40,7 +40,10 @@ local function run()
   end
   reset()
   vim.cmd('normal! zb')
-  local lines = popup('sa', '')
+  popup('s', 's')
+  local deadline = vim.uv.now() + vim.o.timeoutlen + 50
+  while vim.uv.now() < deadline do coroutine.yield() end
+  local lines = popup('a', '')
   assert(vim.trim(lines[2]):match('^a%s+'), 'around group should be first')
   assert(vim.trim(lines[3]):match('^i%s+'), 'inside group should be second')
   contains(lines, 'Next word')

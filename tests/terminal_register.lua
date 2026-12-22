@@ -55,6 +55,7 @@ local function run()
   api.nvim_input('jk')
   wait_for(function() return api.nvim_get_mode().mode == 'nt' end, 'could not leave Terminal mode')
   assert(received == 'jj', 'jk sent characters to the terminal')
+  assert(vim.o.timeoutlen == 400, 'Normal-mode leader timeout was not restored')
 end
 
 local test = coroutine.create(run)
