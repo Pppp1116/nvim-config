@@ -10,6 +10,67 @@ local function is_file(win, buf)
     and api.nvim_win_get_config(win).relative == ''
 end
 
+-- Source jumps from output windows stay in the current tab and reuse a
+-- normal editing window. Prefer an existing view of the destination buffer.
+local function source_window(buf, preferred)
+  local function suitable(win)
+    return win and win > 0 and api.nvim_win_is_valid(win)
+      and api.nvim_win_get_tabpage(win) == api.nvim_get_current_tabpage()
+      and api.nvim_win_get_config(win).relative == ''
+      and (not vim.wo[win].winfixbuf or api.nvim_win_get_buf(win) == buf)
+      and not vim.wo[win].previewwindow
+      and vim.bo[api.nvim_win_get_buf(win)].buftype == ''
+  end
+  local windows = api.nvim_tabpage_list_wins(0)
+  for _, win in ipairs(windows) do
+    if suitable(win) and api.nvim_win_get_buf(win) == buf then return win end
+  end
+  if suitable(preferred) then return preferred end
+  local alternate = vim.fn.win_getid(vim.fn.winnr('#'))
+  if suitable(alternate) then return alternate end
+  for _, win in ipairs(windows) do
+    if suitable(win) then return win end
+  end
+end
+
+function M.open_source(buf, preferred)
+  vim.bo[buf].buflisted = true
+  local win = source_window(buf, preferred)
+  if win then
+    api.nvim_set_current_win(win)
+    if api.nvim_win_get_buf(win) ~= buf then api.nvim_win_set_buf(win, buf) end
+  else
+    -- Load first so an unreadable file or swap conflict cannot leave an empty split.
+    vim.fn.bufload(buf)
+    api.nvim_open_win(buf, true, { split = 'above', win = 0 })
+  end
+end
+
+local function jump_to_position(pos)
+  local row = math.max(1, math.min(pos[1], api.nvim_buf_line_count(0)))
+  local line = api.nvim_buf_get_lines(0, row - 1, row, false)[1]
+  api.nvim_win_set_cursor(0, { row, math.min(pos[2], #line) })
+  vim.cmd('normal! zv')
+end
+
+-- The native jumplist is window-local. Read the terminal's destination before
+-- switching focus so the jump uses the history of the originating window.
+function M.terminal_jump(direction)
+  local jumps, index = unpack(vim.fn.getjumplist())
+  local target
+  index = index + 1
+  for _ = 1, vim.v.count1 do
+    repeat
+      index = index + direction
+      target = jumps[index]
+      if not target then return end
+    until api.nvim_buf_is_valid(target.bufnr) and vim.bo[target.bufnr].buftype == ''
+      and api.nvim_buf_get_name(target.bufnr) ~= ''
+  end
+  M.open_source(target.bufnr)
+  jump_to_position({ target.lnum, target.col })
+end
+
 local function location()
   return { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf(), pos = api.nvim_win_get_cursor(0) }
 end
@@ -60,7 +121,9 @@ end
 
 local function restore(target)
   leaving = nil
-  if api.nvim_win_is_valid(target.win) and api.nvim_win_get_buf(target.win) == target.buf then
+  if vim.bo.buftype == 'terminal' and vim.bo[target.buf].buftype == '' then
+    M.open_source(target.buf, target.win)
+  elseif api.nvim_win_is_valid(target.win) and api.nvim_win_get_buf(target.win) == target.buf then
     api.nvim_set_current_win(target.win)
   else
     api.nvim_win_set_buf(0, target.buf)

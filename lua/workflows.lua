@@ -195,6 +195,27 @@ terminal_cwd = function()
   return vim.b.compiler_terminal_cwd
 end
 
+local function resolve_source_file(path)
+  local root = M.project_root()
+  local filename = path
+  if not path:match('^/') then
+    local cwd = terminal_cwd()
+    local candidates = {}
+    if cwd then
+      table.insert(candidates, cwd)
+      local project = vim.fs.root(cwd, '.git') or M.build_root(cwd)
+      if project then table.insert(candidates, project) end
+    end
+    table.insert(candidates, root)
+    table.insert(candidates, vim.fn.getcwd())
+    for _, dir in ipairs(candidates) do
+      local candidate = vim.fs.joinpath(dir, path)
+      if vim.fn.filereadable(candidate) == 1 then filename = candidate; break end
+    end
+  end
+  if vim.fn.filereadable(filename) == 1 then return vim.fs.abspath(filename) end
+end
+
 -- Jump from a quickfix entry or a rustc output line to its source location.
 function M.jump_to_compiler_location()
   local row = vim.fn.line('.')
@@ -253,42 +274,17 @@ function M.jump_to_compiler_location()
   end
 
   ::open_location::
-  local root = M.project_root()
-  local filename = path
-  if not path:match('^/') then
-    local cwd = terminal_cwd()
-    local candidates = {}
-    if cwd then
-      table.insert(candidates, cwd)
-      local project = vim.fs.root(cwd, '.git') or M.build_root(cwd)
-      if project then table.insert(candidates, project) end
-    end
-    table.insert(candidates, root)
-    table.insert(candidates, vim.fn.getcwd())
-    for _, dir in ipairs(candidates) do
-      local candidate = vim.fs.joinpath(dir, path)
-      if vim.fn.filereadable(candidate) == 1 then filename = candidate; break end
-    end
-  end
-  if vim.fn.filereadable(filename) == 0 then
+  local filename = resolve_source_file(path)
+  if not filename then
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
   end
-  if list then
-    local target = is_loclist and list.filewinid or vim.fn.win_getid(vim.fn.winnr('#'))
-    local function editor_window(win)
-      return win and win > 0 and vim.api.nvim_win_is_valid(win)
-        and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
-        and vim.fn.getwininfo(win)[1].quickfix == 0
-    end
-    if not editor_window(target) then
-      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-        if editor_window(win) then target = win; break end
-      end
-    end
-    if editor_window(target) then vim.api.nvim_set_current_win(target) end
+  if list or vim.bo.buftype == 'terminal' then
+    local preferred = is_loclist and list.filewinid or nil
+    require('navigation_history').open_source(vim.fn.bufadd(filename), preferred)
+  else
+    vim.cmd.edit(vim.fn.fnameescape(filename))
   end
-  vim.cmd.edit(vim.fn.fnameescape(filename))
   local target = math.max(1, math.min(line or 1, vim.api.nvim_buf_line_count(0)))
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
   local byte_col = math.max(0, (column or 1) - 1)
@@ -443,6 +439,77 @@ function M.setup_debugger()
   -- External tools are managed outside Neovim; loading DAP never downloads them.
 end
 
+-- Resolve the file under the terminal cursor before changing windows. gF
+-- also understands the line-number suffix used by compiler output.
+local function terminal_file_jump(with_line)
+  local path = vim.fn.expand('<cfile>')
+  if path == '' then return end
+  local filename = vim.v.count1 == 1 and resolve_source_file(path) or nil
+  if not filename then
+    local found = vim.fn.findfile(path, vim.bo.path, vim.v.count1)
+    if found ~= '' then filename = vim.fs.abspath(found) end
+  end
+  if not filename then
+    vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
+    return
+  end
+  local line
+  if with_line then
+    local text = vim.api.nvim_get_current_line()
+    local cursor = vim.fn.col('.')
+    local _, finish = text:find(path, 1, true)
+    while finish and finish < cursor do
+      _, finish = text:find(path, finish + 1, true)
+    end
+    local suffix = finish and text:sub(finish + 1) or ''
+    line = tonumber(suffix:match('^%s*line%s+(%d+)') or suffix:match('^%s*[^%w]?%s*(%d+)'))
+  end
+  require('navigation_history').open_source(vim.fn.bufadd(filename))
+  if line and line > 0 then
+    vim.api.nvim_win_set_cursor(0, { math.min(line, vim.api.nvim_buf_line_count(0)), 0 })
+    vim.cmd('normal! zv')
+  end
+end
+
+local function terminal_quickfix_jump(direction)
+  local list = vim.fn.getqflist({ items = 1, idx = 0 })
+  local index = list.idx
+  local item
+  for _ = 1, vim.v.count1 do
+    repeat
+      index = index + direction
+      item = list.items[index]
+      if not item then
+        vim.notify('No more quickfix entries', vim.log.levels.WARN)
+        return
+      end
+    until item.valid == 1 and item.bufnr > 0
+  end
+  require('navigation_history').open_source(item.bufnr)
+  vim.cmd.cc({ args = { tostring(index) } })
+end
+
+local function quickfix_enter()
+  local list, is_loclist = current_list()
+  local origin = is_loclist and list.filewinid or vim.fn.win_getid(vim.fn.winnr('#'))
+  if origin and origin > 0 and vim.api.nvim_win_is_valid(origin)
+      and vim.bo[vim.api.nvim_win_get_buf(origin)].buftype == 'terminal' then
+    local index = vim.fn.line('.')
+    local item = list.items[index]
+    if item and item.valid == 1 and item.bufnr > 0 then
+      if is_loclist then
+        vim.fn.setloclist(origin, {}, 'a', { idx = index })
+        M.jump_to_compiler_location()
+      else
+        require('navigation_history').open_source(item.bufnr)
+        vim.cmd.cc({ args = { tostring(index) } })
+      end
+      return
+    end
+  end
+  vim.cmd.normal({ args = { vim.keycode('<CR>') }, bang = true })
+end
+
 function M.setup()
   vim.opt.autoread = true
   local group = vim.api.nvim_create_augroup('UserExternalReload', { clear = true })
@@ -458,6 +525,7 @@ function M.setup()
     pattern = 'qf',
     callback = function(event)
       bind_output_jump(event.buf)
+      vim.keymap.set('n', '<CR>', quickfix_enter, { buffer = event.buf, desc = 'Open quickfix location' })
     end,
   })
   vim.api.nvim_create_autocmd('TermOpen', {
@@ -471,6 +539,20 @@ function M.setup()
       vim.b[event.buf].compiler_terminal_cwd =
         cwd and vim.fn.isdirectory(cwd) == 1 and cwd or vim.fn.getcwd()
       bind_output_jump(event.buf)
+      local navigation = require('navigation_history')
+      local function jump_map(key, callback, description)
+        vim.keymap.set('n', key, callback, { buffer = event.buf, desc = description })
+      end
+      jump_map('gf', function() terminal_file_jump(false) end, 'Open file under cursor')
+      jump_map('gF', function() terminal_file_jump(true) end, 'Open file at source line')
+      for _, key in ipairs({ '<leader>o', '<C-o>' }) do
+        jump_map(key, function() navigation.terminal_jump(-1) end, 'Go backward in the jumplist')
+      end
+      for _, key in ipairs({ '<leader>i', '<Tab>' }) do
+        jump_map(key, function() navigation.terminal_jump(1) end, 'Go forward in the jumplist')
+      end
+      jump_map(']q', function() terminal_quickfix_jump(1) end, 'Next quickfix error')
+      jump_map('[q', function() terminal_quickfix_jump(-1) end, 'Previous quickfix error')
       if event.buf == vim.api.nvim_get_current_buf() then vim.cmd.startinsert() end
     end,
   })
