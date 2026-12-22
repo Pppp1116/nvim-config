@@ -1,4 +1,5 @@
 -- Space is the leader key. See README.md for the everyday shortcuts.
+require('parameter_hint_cursor').setup()
 vim.lsp.log.set_level(vim.lsp.log.levels.ERROR)
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '

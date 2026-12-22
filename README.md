@@ -203,7 +203,9 @@ Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
 Inactive splits have slightly darker backgrounds. Matching brackets use a peach
 highlight, and inlay hints use muted text. Space uh toggles the hints for the
-current buffer.
+current buffer. Parameter-name hints stay before the Insert-mode cursor; type
+hints keep their native placement. If Neovim changes its internal renderer,
+the cursor adjustment falls back to the native behavior with a warning.
 The global status bar shows the short mode, Git branch, filename with modified or
 readonly marker, Git added/changed/deleted counts, diagnostic errors and warnings,
 file type, line and column, and file percentage. Git counts appear at widths of at
