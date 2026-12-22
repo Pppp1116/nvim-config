@@ -109,6 +109,8 @@ switches and definition jumps. Space I goes forward. In-file motions, edit
 locations and special buffers do not add history stops. A new file switch or
 definition jump clears its forward history. Space o and Space i use the native
 jumplist.
+On a qualified path separator, `gd` uses the nearest identifier on the same
+line, preferring the right-hand symbol in a tie.
 Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.

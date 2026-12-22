@@ -116,13 +116,79 @@ function M.definition_list_jump(id)
   if from.buf == current.buf and not same_place(from, current) then record(from) end
 end
 
+-- A definition request on punctuation is server-dependent. Resolve path
+-- separators to a neighboring identifier without moving the real cursor
+-- (which is also the origin of the history entry).
+local function definition_position(from)
+  local row, col = unpack(from.pos)
+  local line = api.nvim_buf_get_lines(from.buf, row - 1, row, false)[1]
+  local first, last, separator
+  for _, token in ipairs({ '::', '->', '?.', '.', ':' }) do
+    local start = line:find(token, math.max(1, col + 2 - #token), true)
+    if start and start <= col + 1 and col + 1 < start + #token then
+      first, last, separator = start - 1, start - 1 + #token, token
+      break
+    end
+  end
+  if not separator then return end
+
+  -- A parser distinguishes member access from punctuation in literals,
+  -- comments, ranges, type annotations, and return-type arrows.
+  local lower, upper = 0, #line
+  local parser = vim.treesitter.get_parser(from.buf, nil, { error = false })
+  if parser then
+    parser:parse({ row - 1, row })
+    local node = vim.treesitter.get_node({
+      bufnr = from.buf, pos = { row - 1, col }, include_anonymous = true, ignore_injections = false,
+    })
+    local parent = node and node:parent()
+    if not parent then return end
+    local kind = node:type()
+    if kind ~= separator and not (separator == '?.' and kind == 'optional_chain') then return end
+    if separator == ':' and parent:type() ~= 'method_index_expression' then return end
+    if separator == '->' and parent:type() ~= 'field_expression' then return end
+    local start_row, start_col, end_row, end_col = parent:range()
+    if start_row == row - 1 then lower = start_col end
+    if end_row == row - 1 then upper = end_col end
+  elseif separator == ':' or separator == '->' or (separator == '.' and (line:sub(first, first) == '.'
+      or line:sub(last + 1, last + 1) == '.' or line:sub(first, last + 1):match('^%d%.%d$'))) then
+    return
+  end
+
+  -- Use the buffer's keyword rules so identifiers in other languages and
+  -- multibyte names work too. Compare character distances, not byte counts.
+  local left, right
+  local offset = lower
+  while offset < upper do
+    local _, start, finish = unpack(vim.fn.matchstrpos(line, [[\k\+]], offset))
+    if start < 0 or start >= upper then break end
+    if finish <= first then
+      left = vim.str_utfindex(line, 'utf-32', finish, false) - 1
+    elseif start >= last then
+      right = vim.str_utfindex(line, 'utf-32', start, false)
+      break
+    end
+    offset = finish
+  end
+  local cursor = vim.str_utfindex(line, 'utf-32', col, false)
+  local closest = right
+  if left and (not right or cursor - left < right - cursor) then closest = left end
+  if closest then
+    return vim.pos.cursor(from.buf, { row, vim.str_byteindex(line, 'utf-32', closest, false) })
+  end
+end
+
 function M.definition()
   local from = location()
   local file_origin = is_file(from.win, from.buf)
-  vim.lsp.buf.definition({ on_list = function(result)
+  vim.lsp.buf.definition({ pos = definition_position(from), on_list = function(result)
     if api.nvim_get_current_win() ~= from.win or not same_place(from, location()) then return end
-    local items = result.items
+    local items = vim.list.unique(result.items, function(item)
+      local filename = item.filename or (item.bufnr and api.nvim_buf_get_name(item.bufnr)) or ''
+      return ('%s\0%d\0%d'):format(filename, item.lnum, item.col)
+    end)
     if #items > 1 then
+      result.items = items
       vim.fn.setqflist({}, ' ', result)
       definition_list = file_origin and { id = vim.fn.getqflist({ id = 0 }).id, from = from } or nil
       vim.cmd('botright copen')

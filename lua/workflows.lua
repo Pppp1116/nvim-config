@@ -222,6 +222,7 @@ function M.jump_to_compiler_location()
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local path, line, column = source_location(lines[row] or '')
   local list, is_loclist = current_list()
+  local lsp_column = false
   if list then
     local items = list.items
     local function select_item(index)
@@ -230,6 +231,12 @@ function M.jump_to_compiler_location()
         local filename = vim.api.nvim_buf_get_name(item.bufnr)
         if vim.fn.filereadable(filename) == 1 then
           path, line, column = filename, item.lnum, item.col
+          -- Neovim has already converted LSP locations to byte columns.
+          local method = type(list.context) == 'table' and list.context.method
+          local data = item.user_data
+          lsp_column = (type(method) == 'string' and (vim.startswith(method, 'textDocument/') or vim.startswith(method, 'workspace/')))
+            or (type(data) == 'table' and (type(data.uri) == 'string' and type(data.range) == 'table'
+              or type(data.targetUri) == 'string' and type(data.targetSelectionRange) == 'table'))
           return true
         end
         local parsed_path, parsed_line, parsed_column = source_location(lines[index] or '')
@@ -288,7 +295,7 @@ function M.jump_to_compiler_location()
   local target = math.max(1, math.min(line or 1, vim.api.nvim_buf_line_count(0)))
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
   local byte_col = math.max(0, (column or 1) - 1)
-  local char_col = vim.str_byteindex(text, 'utf-32', byte_col, false)
+  local char_col = lsp_column and byte_col or vim.str_byteindex(text, 'utf-32', byte_col, false)
   if char_col ~= byte_col then
     if vim.bo.filetype == 'rust' then
       byte_col = char_col
