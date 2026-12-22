@@ -202,7 +202,7 @@ function. Without Git, the path is relative to the working directory when possib
 Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
 Inactive splits have slightly darker backgrounds. Matching brackets use a peach
-highlight, and inlay hints use muted text. Space uh toggles the hints for the
+highlight, and inlay hints use muted text without a separate background. Space uh toggles the hints for the
 current buffer. Parameter-name hints stay before the Insert-mode cursor; type
 hints keep their native placement. If Neovim changes its internal renderer,
 the cursor adjustment falls back to the native behavior with a warning.

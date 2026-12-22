@@ -106,6 +106,11 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'UserTrailingWhitespace', { sp = mocha.red, underline = true })
   vim.api.nvim_set_hl(0, 'WinSeparator', { fg = mocha.overlay1 })
 
+  -- Inlay hints are annotations, not highlighted editable text.
+  local hint = vim.api.nvim_get_hl(0, { name = 'LspInlayHint', link = false })
+  hint.bg = nil
+  vim.api.nvim_set_hl(0, 'LspInlayHint', hint)
+
   local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
   if normal.bg then
     -- NormalNC shades background cells only and leaves syntax colors intact.

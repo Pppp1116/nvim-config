@@ -12,12 +12,13 @@ local function highlights(expect_mocha)
       return tonumber(hex:sub(2), 16)
     end
     local hints = hl('LspInlayHint')
-    assert(hints.fg == rgb(mocha.overlay0) and hints.bg == rgb(colors.darken(mocha.surface0, 0.64, mocha.base)),
-      'inlay hints should use Catppuccin Mocha colors')
+    assert(hints.fg == rgb(mocha.overlay0) and hints.bg == nil,
+      'inlay hints should use the muted Mocha foreground without a background')
     local brackets = hl('MatchParen')
     assert(brackets.fg == rgb(mocha.peach) and brackets.bg == rgb(colors.darken(mocha.surface1, 0.70, mocha.base))
       and brackets.bold, 'matching brackets should use Catppuccin Mocha colors')
   end
+  assert(hl('LspInlayHint').bg == nil, 'inlay hints must inherit the background after colorscheme changes')
   for _, name in ipairs({ 'CurSearch', 'IncSearch' }) do
     local current = hl(name)
     assert(current.fg == 0x1e1e2e and current.bg == 0xf9e2af and current.bold, 'wrong current search highlight')
