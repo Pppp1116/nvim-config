@@ -4,10 +4,17 @@ local history = {}
 local forward = {}
 local leaving
 local replaying = false
+local definition_list
+
+local function is_file_buffer(buf)
+  if not api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype ~= '' then return false end
+  local name = api.nvim_buf_get_name(buf)
+  return name ~= '' and not name:match('^%a[%w+.-]*://') and vim.fn.isdirectory(name) == 0
+end
 
 local function is_file(win, buf)
-  return vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= ''
-    and api.nvim_win_get_config(win).relative == ''
+  return is_file_buffer(buf) and api.nvim_win_get_config(win).relative == ''
+    and not vim.wo[win].previewwindow
 end
 
 -- Source jumps from output windows stay in the current tab and reuse a
@@ -64,8 +71,7 @@ function M.terminal_jump(direction)
       index = index + direction
       target = jumps[index]
       if not target then return end
-    until api.nvim_buf_is_valid(target.bufnr) and vim.bo[target.bufnr].buftype == ''
-      and api.nvim_buf_get_name(target.bufnr) ~= ''
+    until is_file_buffer(target.bufnr)
   end
   M.open_source(target.bufnr)
   jump_to_position({ target.lnum, target.col })
@@ -81,24 +87,44 @@ local function same_place(left, right)
 end
 
 local function push(stack, entry)
-  if same_place(stack[#stack], entry) then return end
+  if not entry or not is_file_buffer(entry.buf) or same_place(stack[#stack], entry) then return end
   stack[#stack + 1] = entry
   if #stack > 100 then table.remove(stack, 1) end
 end
 
 local function record(from)
+  if not from or not is_file_buffer(from.buf) then return end
   push(history, from)
   forward = {}
 end
 
+function M.local_definition()
+  local from = location()
+  vim.cmd.normal({ args = { vim.v.count1 .. 'gd' }, bang = true })
+  if is_file(from.win, from.buf) and not same_place(from, location()) then record(from) end
+end
+
+-- A multiple-result definition request is only a jump once a result is
+-- selected. File switches are already recorded by the normal enter events;
+-- remember the origin for the same-file selection case.
+function M.definition_list_jump(id)
+  if not definition_list or definition_list.id ~= id then return end
+  local current = location()
+  if not is_file(current.win, current.buf) then return end
+  local from = definition_list.from
+  definition_list = nil
+  if from.buf == current.buf and not same_place(from, current) then record(from) end
+end
+
 function M.definition()
   local from = location()
+  local file_origin = is_file(from.win, from.buf)
   vim.lsp.buf.definition({ on_list = function(result)
     if api.nvim_get_current_win() ~= from.win or not same_place(from, location()) then return end
     local items = result.items
     if #items > 1 then
-      record(from)
       vim.fn.setqflist({}, ' ', result)
+      definition_list = file_origin and { id = vim.fn.getqflist({ id = 0 }).id, from = from } or nil
       vim.cmd('botright copen')
       return
     end
@@ -113,7 +139,8 @@ function M.definition()
 
     -- The quickfix item columns have already been converted to byte offsets.
     local start = { line = pos[1] - 1, character = pos[2] }
-    if vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8') then
+    if vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8')
+      and file_origin and is_file_buffer(buf) and not same_place(from, location()) then
       record(from)
     end
   end })
@@ -121,26 +148,27 @@ end
 
 local function restore(target)
   leaving = nil
-  if vim.bo.buftype == 'terminal' and vim.bo[target.buf].buftype == '' then
+  if vim.bo.buftype == 'terminal' or vim.bo.buftype == 'quickfix' then
     M.open_source(target.buf, target.win)
   elseif api.nvim_win_is_valid(target.win) and api.nvim_win_get_buf(target.win) == target.buf then
     api.nvim_set_current_win(target.win)
   else
     api.nvim_win_set_buf(0, target.buf)
   end
-  local row = math.min(target.pos[1], api.nvim_buf_line_count(target.buf))
-  api.nvim_win_set_cursor(0, { row, target.pos[2] })
-  vim.cmd('normal! zv')
+  jump_to_position(target.pos)
 end
 
 local function traverse(from, to)
   for _ = 1, vim.v.count1 do
     local current = location()
+    -- Moving through an output or unnamed buffer does not make it a history
+    -- stop. Use the last real file position when traversing from such a window.
+    if not is_file(current.win, current.buf) then current = leaving end
     local target
     repeat
       target = table.remove(from)
       if not target then return end
-    until api.nvim_buf_is_valid(target.buf) and not same_place(target, current)
+    until is_file_buffer(target.buf) and not same_place(target, current)
 
     replaying = true
     local ok, err = pcall(restore, target)
@@ -176,8 +204,10 @@ function M.setup()
   vim.keymap.set('n', '<leader>i', '<C-i>', { desc = 'Go forward in the jumplist' })
   -- Neovim needs mappings for both keys to distinguish Tab from Ctrl+I.
   vim.keymap.set('n', '<Tab>', '<C-i>', { desc = 'Go forward in the jumplist' })
-  vim.keymap.set('n', '<leader>O', function() traverse(history, forward) end,
-    { desc = 'Go back to previous file or definition origin' })
+  for _, key in ipairs({ '<C-l>', '<C-o>', '<leader>O' }) do
+    vim.keymap.set('n', key, function() traverse(history, forward) end,
+      { desc = 'Go back to previous file or definition origin' })
+  end
   vim.keymap.set('n', '<leader>I', function() traverse(forward, history) end,
     { desc = 'Go forward in file and definition history' })
 end

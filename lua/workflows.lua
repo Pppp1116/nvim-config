@@ -10,7 +10,7 @@ local function current_list()
   if is_loclist then
     return vim.fn.getloclist(0, { items = 1, context = 1, filewinid = 1 }), true
   end
-  return vim.fn.getqflist({ items = 1, context = 1 }), false
+  return vim.fn.getqflist({ items = 1, context = 1, id = 0 }), false
 end
 
 local function stop_build(force)
@@ -303,6 +303,7 @@ function M.jump_to_compiler_location()
   end
   vim.api.nvim_win_set_cursor(0, { target, math.min(byte_col, #text) })
   vim.cmd('normal! zz')
+  if list and not is_loclist then require('navigation_history').definition_list_jump(list.id) end
 end
 
 local function run_command(command, root, label)
@@ -503,11 +504,13 @@ local function quickfix_enter()
       else
         require('navigation_history').open_source(item.bufnr)
         vim.cmd.cc({ args = { tostring(index) } })
+        require('navigation_history').definition_list_jump(list.id)
       end
       return
     end
   end
   vim.cmd.normal({ args = { vim.keycode('<CR>') }, bang = true })
+  if not is_loclist then require('navigation_history').definition_list_jump(list.id) end
 end
 
 function M.setup()
@@ -545,9 +548,7 @@ function M.setup()
       end
       jump_map('gf', function() terminal_file_jump(false) end, 'Open file under cursor')
       jump_map('gF', function() terminal_file_jump(true) end, 'Open file at source line')
-      for _, key in ipairs({ '<leader>o', '<C-o>' }) do
-        jump_map(key, function() navigation.terminal_jump(-1) end, 'Go backward in the jumplist')
-      end
+      jump_map('<leader>o', function() navigation.terminal_jump(-1) end, 'Go backward in the jumplist')
       for _, key in ipairs({ '<leader>i', '<Tab>' }) do
         jump_map(key, function() navigation.terminal_jump(1) end, 'Go forward in the jumplist')
       end

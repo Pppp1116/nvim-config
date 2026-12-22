@@ -49,10 +49,14 @@ local lower_right = api.nvim_get_current_win()
 check(lower_right ~= upper_right and api.nvim_win_get_position(lower_right)[1] > api.nvim_win_get_position(upper_right)[1],
   'Space s did not open a split below')
 for _, step in ipairs({ { '<C-i>', upper_right }, { '<C-k>', lower_right }, { '<C-i>', upper_right },
-  { '<C-j>', left }, { '<C-l>', upper_right } }) do
+  { '<C-j>', left }, { '<C-w>l', upper_right } }) do
   -- vim.keycode() folds Ctrl+I into the legacy Tab byte.
   api.nvim_feedkeys(step[1] == '<C-i>' and ctrl_i or vim.keycode(step[1]), 'mx', false)
   check(api.nvim_get_current_win() == step[2], step[1] .. ' focused the wrong split')
+end
+for _, key in ipairs({ '<C-l>', '<C-o>' }) do
+  check(vim.fn.maparg(key, 'n', false, true).desc == 'Go back to previous file or definition origin',
+    key .. ' does not use file history')
 end
 check(vim.fn.maparg('<C-h>', 'n') == '', 'old Ctrl+H split mapping is still defined')
 api.nvim_win_set_height(upper_right, 2)

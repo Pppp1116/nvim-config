@@ -124,6 +124,11 @@ local function run(case, key)
     if case == 'loclist' then
       assert(vim.fn.getloclist(terminal_win, { idx = 0 }).idx == 1, 'location list index changed incorrectly')
     end
+    if case:match('^history') then
+      press(' I')
+      assert(api.nvim_get_current_win() == source_win and api.nvim_buf_get_name(0) == other,
+        'forward history returned to a terminal instead of the last file')
+    end
     if case == 'visible' then
       assert(vim.bo.modified and api.nvim_buf_get_lines(0, -2, -1, false)[1] == '// unsaved destination',
         'unsaved destination changes were lost')
@@ -156,7 +161,8 @@ local ok, err = xpcall(function()
   for _, scenario in ipairs({
     { 'gd', 'gd' }, { 'visible', 'gd' }, { 'target_window', 'gd' }, { 'gf', 'gf' }, { 'gF', 'gF' },
     { 'qnext', ']q' }, { 'qprev', '[q' }, { 'qf_gd', 'gd' }, { 'qf_enter', '<CR>' }, { 'loclist', '<CR>' },
-    { 'history', ' O' }, { 'jumplist', ' o' }, { 'only', 'gd' },
+    { 'history', ' O' }, { 'history_ctrl_o', '<C-o>' }, { 'history_ctrl_l', '<C-l>' },
+    { 'jumplist', ' o' }, { 'only', 'gd' },
     { 'only_quickfix', 'gd' }, { 'missing', 'gd' },
   }) do
     if not vim.env.TERMINAL_NAV_CASE or vim.env.TERMINAL_NAV_CASE == scenario[1] then

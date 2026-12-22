@@ -22,7 +22,8 @@ and Space cf to format and save the current file.
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | gd / grr / K | Open web link or go to definition / references / documentation |
 | Space o / i | Go backward / forward in Neovim’s jumplist |
-| Space O / I | Go backward / forward through file switches and definition jumps |
+| Ctrl+L / Ctrl+O / Space O | Go backward through file switches and definition jumps |
+| Space I | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
@@ -48,7 +49,8 @@ and Space cf to format and save the current file.
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
-| Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
+| Ctrl+I / Ctrl+K / Ctrl+J (Normal mode) | Focus the split above / below / left, including from Oil |
+| Ctrl+W then `l` | Focus the right split |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
 | `:term` | Open the interactive Fish terminal |
@@ -102,9 +104,11 @@ and Space cf to format and save the current file.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
-Space o and Space i use the native jumplist. Space O and Space I follow a session
-history of file switches and definition jumps. In-file motions leave the file
-history intact. A new file switch or definition jump clears its forward history.
+Ctrl+L, Ctrl+O and Space O go backward through the session history of file
+switches and definition jumps. Space I goes forward. In-file motions, edit
+locations and special buffers do not add history stops. A new file switch or
+definition jump clears its forward history. Space o and Space i use the native
+jumplist.
 Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.

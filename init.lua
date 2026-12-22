@@ -503,7 +503,7 @@ local browser_links = require('browser_links')
 navigation.setup()
 map('n', 'gd', function()
   if not browser_links.open_under_cursor() then
-    vim.cmd.normal({ args = { vim.v.count1 .. 'gd' }, bang = true })
+    navigation.local_definition()
   end
 end, { desc = 'Open web link or go to local declaration' })
 
@@ -561,7 +561,6 @@ map('n', '<C-u>', function() popup.scroll('<C-u>') end, { desc = 'Scroll popup o
 map('n', '<C-i>', '<C-w>k', { desc = 'Focus upper split' })
 map('n', '<C-k>', '<C-w>j', { desc = 'Focus lower split' })
 map('n', '<C-j>', '<C-w>h', { desc = 'Focus left split' })
-map('n', '<C-l>', '<C-w>l', { desc = 'Focus right split' })
 map('n', '<leader>v', '<C-w>v', { desc = 'Split vertically' })
 map('n', '<leader>s', '<C-w>s', { desc = 'Split horizontally' })
 map('n', '<leader>q', '<cmd>close<cr>', { desc = 'Close current window' })
