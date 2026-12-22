@@ -9,6 +9,10 @@ local function replace_once(source, old, new)
 end
 
 function M.patch(source)
+  -- 0.13 moved state and namespaces into each LSP client's capability.
+  -- These are the only two renderer layouts we know how to patch.
+  local args = source:find('api.nvim_buf_set_extmark(self.bufnr, state.namespace, lnum, pos, {', 1, true)
+    and 'self.bufnr, state.namespace' or 'bufnr, namespace'
   local edits = {
     {
       'local hint_virtual_texts = {} --- @type table<integer, [string, string?][]>',
@@ -21,16 +25,16 @@ function M.patch(source)
     },
     { 'hint_virtual_texts[hint.position.character] = vt', 'texts[hint.position.character] = vt' },
     {
-      [[        for pos, vt in pairs(hint_virtual_texts) do
-          api.nvim_buf_set_extmark(bufnr, namespace, lnum, pos, {
+      ([[        for pos, vt in pairs(hint_virtual_texts) do
+          api.nvim_buf_set_extmark(%s, lnum, pos, {
             virt_text_pos = 'inline',
             ephemeral = false,
             virt_text = vt,
           })
-        end]],
-      [[        local function draw(texts, right_gravity)
+        end]]):format(args),
+      ([[        local function draw(texts, right_gravity)
           for pos, vt in pairs(texts) do
-            api.nvim_buf_set_extmark(bufnr, namespace, lnum, pos, {
+            api.nvim_buf_set_extmark(%s, lnum, pos, {
               virt_text_pos = 'inline',
               ephemeral = false,
               virt_text = vt,
@@ -39,7 +43,7 @@ function M.patch(source)
           end
         end
         draw(parameter_virtual_texts, false)
-        draw(hint_virtual_texts, true)]],
+        draw(hint_virtual_texts, true)]]):format(args),
     },
   }
   for _, edit in ipairs(edits) do

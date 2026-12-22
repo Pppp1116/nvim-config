@@ -1,15 +1,71 @@
 #!/usr/bin/env python3
 """Check actual UI-grid cursor placement with native inlay hint rendering.
 
-Run with Neovim 0.12 on PATH and Python msgpack installed.
+Run with Neovim 0.12 or 0.13 on PATH and Python msgpack installed.
 Use --full-config with an isolated XDG config/data environment containing pinned plugins.
 """
+import json
 import os
 import sys
 from pathlib import Path
 import subprocess
 import tempfile
 import msgpack
+
+def serve():
+    """Minimal LSP peer; send parameter and type hints through real LSP requests."""
+    inp, out = sys.stdin.buffer, sys.stdout.buffer
+    lines = ["foo(x, y)", "let a = 1", "bar(z)"]
+
+    def hint(line, column, label, kind=None, padding=False):
+        result = {"position": {"line": line, "character": column}, "label": label}
+        if kind is not None:
+            result["kind"] = kind
+        if padding:
+            result["paddingRight"] = True
+        return result
+
+    while True:
+        length = None
+        while True:
+            header = inp.readline()
+            if not header:
+                return
+            if header in (b"\r\n", b"\n"):
+                break
+            if header.lower().startswith(b"content-length:"):
+                length = int(header.split(b":", 1)[1])
+        message = json.loads(inp.read(length))
+        method = message.get("method")
+        if method == "exit":
+            return
+        if method == "textDocument/didOpen":
+            lines = message["params"]["textDocument"]["text"].splitlines()
+        if method == "textDocument/didChange":
+            lines = message["params"]["contentChanges"][-1]["text"].splitlines()
+        if "id" not in message:
+            continue
+        result = None
+        if method == "initialize":
+            result = {"capabilities": {"textDocumentSync": 1, "inlayHintProvider": True}}
+        elif method == "textDocument/inlayHint":
+            result = [
+                hint(0, 4, "value:", 2, True),
+                hint(0, lines[0].index("y"), [{"value": "other:"}], 2, True),
+                hint(1, 5, ": i32", 1),
+                hint(1, 8, " unknown"),
+                hint(2, 4, "arg:", 2, True),
+                hint(2, 4, "type:", 1, True),
+            ]
+        payload = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode()
+        out.write(f"Content-Length: {len(payload)}\r\n\r\n".encode() + payload)
+        out.flush()
+
+
+if "--server" in sys.argv:
+    serve()
+    sys.exit(0)
+
 
 root = Path(__file__).resolve().parents[1]
 full_config = "--full-config" in sys.argv
@@ -71,21 +127,17 @@ with tempfile.TemporaryDirectory(prefix="nvim-hints-") as home:
             vim.opt.rtp:prepend(vim.fn.getcwd())
             require('parameter_hint_cursor').setup()
             vim.api.nvim_buf_set_lines(0, 0, -1, false, {'foo(x, y)', 'let a = 1', 'bar(z)'})
+            local command, name = ...
             local buf = vim.api.nvim_get_current_buf()
-            local h = vim.lsp.inlay_hint
-            vim.lsp.get_clients = function() return {} end
-            vim.lsp.get_client_by_id = function() return {offset_encoding='utf-16'} end
-            h.enable(true, {bufnr=buf})
-            h.on_inlayhint(nil, {
-                {position={line=0,character=4}, label='value:', kind=2, paddingRight=true},
-                {position={line=0,character=7}, label={{value='other:'}}, kind=2, paddingRight=true},
-                {position={line=1,character=5}, label=': i32', kind=1},
-                {position={line=1,character=8}, label=' unknown'},
-                {position={line=2,character=4}, label='arg:', kind=2, paddingRight=true},
-                {position={line=2,character=4}, label='type:', kind=1, paddingRight=true},
-            }, {bufnr=buf, client_id=1, version=vim.lsp.util.buf_versions[buf]})
+            vim.api.nvim_buf_set_name(buf, name)
+            vim.lsp.inlay_hint.enable(true, {bufnr=buf})
+            local id = vim.lsp.start({name='hint-fixture', cmd=command, root_dir=vim.fn.getcwd()}, {bufnr=buf})
+            assert(id, 'mock language server failed to start')
+            assert(vim.wait(3000, function()
+              return #vim.lsp.inlay_hint.get({bufnr=buf}) == 6
+            end), 'language server hints did not arrive')
             vim.api.nvim_win_set_cursor(0, {1,4})
-        """)
+        """, [sys.executable, str(Path(__file__).resolve()), "--server"], str(Path(home) / "fixture.rs"))
         assert_cursor("value: ", "x")
         request("nvim_input", "i")
         assert_cursor("value: ", "x")
@@ -96,8 +148,13 @@ with tempfile.TemporaryDirectory(prefix="nvim-hints-") as home:
         assert lua("return vim.api.nvim_get_current_line()") == "foo(x, y)"
         # Type and kind-less marks keep native right gravity, parameter hints left.
         marks = lua("""
-            return vim.api.nvim_buf_get_extmarks(0,
-              vim.api.nvim_get_namespaces()['nvim.lsp.inlayhint'], 0, -1, {details=true})
+            local marks = {}
+            for name, ns in pairs(vim.api.nvim_get_namespaces()) do
+              if name == 'nvim.lsp.inlayhint' or name:match('^nvim%.lsp%.inlay_hint:') then
+                vim.list_extend(marks, vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {details=true}))
+              end
+            end
+            return marks
         """)
         assert len(marks) == 6, marks
         assert [mark[3]["right_gravity"] for mark in marks[:4]] == [False, False, True, True], marks
@@ -113,7 +170,18 @@ with tempfile.TemporaryDirectory(prefix="nvim-hints-") as home:
         lua("assert(require('parameter_hint_cursor').patch('unsupported runtime') == nil)")
         lua("vim.lsp.inlay_hint.enable(false,{bufnr=vim.api.nvim_get_current_buf()})")
         redraw()
-        assert "i32" not in screen_line(), screen_line()
+        assert "arg:" not in screen_line(), screen_line()
+        lua("""
+            local buf = vim.api.nvim_get_current_buf()
+            vim.lsp.inlay_hint.enable(true, {bufnr=buf})
+            assert(vim.wait(3000, function()
+              return #vim.lsp.inlay_hint.get({bufnr=buf}) == 6
+            end), 'hints did not return after re-enabling')
+            vim.api.nvim_win_set_cursor(0, {1,4})
+        """)
+        request("nvim_input", "i")
+        assert_cursor("value: ", "x")
+        request("nvim_input", "<Esc>")
         print("parameter cursor, ordinary edits, type/unknown gravity, and hint toggle passed")
     finally:
         nvim.terminate()
