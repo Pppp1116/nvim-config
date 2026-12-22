@@ -150,8 +150,9 @@ Successful builds clear old errors. Custom commands must emit compiler-style
 Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
 Neovim terminal buffer, press `jk` to enter Normal mode first. In quickfix and
 terminal output, `gd` also jumps from compiler diagnostics to their source
-lines. Relative terminal paths use the shell's current directory, including
-after `cd`.
+lines. A terminal jump reuses a visible source window when there is one;
+otherwise it opens the file in the current window without splitting. Relative
+terminal paths use the shell's current directory, including after `cd`.
 
 ## Editing and completion
 

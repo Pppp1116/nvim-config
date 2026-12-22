@@ -274,6 +274,7 @@ function M.jump_to_compiler_location()
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
   end
+  local need_edit = true
   if list then
     local target = is_loclist and list.filewinid or vim.fn.win_getid(vim.fn.winnr('#'))
     local function editor_window(win)
@@ -287,8 +288,28 @@ function M.jump_to_compiler_location()
       end
     end
     if editor_window(target) then vim.api.nvim_set_current_win(target) end
+  elseif vim.bo.buftype == 'terminal' then
+    -- Resolve against the terminal's cwd before switching windows.
+    filename = vim.fn.fnamemodify(filename, ':p')
+    local file_buf = vim.fn.bufnr(filename)
+    local previous = vim.fn.win_getid(vim.fn.winnr('#'))
+    local target
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local buf = vim.api.nvim_win_get_buf(win)
+      if vim.api.nvim_win_get_config(win).relative == ''
+          and vim.bo[buf].buftype == ''
+          and vim.api.nvim_buf_get_name(buf) ~= '' then
+        if buf == file_buf then target = win; break end
+        if not target or win == previous then target = win end
+      end
+    end
+    -- No editor pane: keep the original single-window behavior.
+    if target then
+      vim.api.nvim_set_current_win(target)
+      need_edit = vim.api.nvim_get_current_buf() ~= file_buf
+    end
   end
-  vim.cmd.edit(vim.fn.fnameescape(filename))
+  if need_edit then vim.cmd.edit(vim.fn.fnameescape(filename)) end
   local target = math.max(1, math.min(line or 1, vim.api.nvim_buf_line_count(0)))
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
   local byte_col = math.max(0, (column or 1) - 1)
