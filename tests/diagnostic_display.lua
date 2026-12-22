@@ -9,6 +9,17 @@ vim.diagnostic.set(ns, buf, {
   { lnum = 2, col = 0, end_col = 2, severity = severity.HINT, message = 'hint' },
 })
 
+local function assert_inline_options()
+  local config = vim.diagnostic.config()
+  assert(config.update_in_insert, 'diagnostics must update in insert mode')
+  assert(config.virtual_text.prefix == '│' and config.virtual_text.spacing == 2,
+    'clean inline marker and spacing must be preserved')
+  assert(not config.virtual_text.current_line and not config.virtual_lines,
+    'diagnostic messages should remain visible on every line')
+end
+
+assert_inline_options()
+
 local function count(row)
   local n = 0
   for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
@@ -33,4 +44,5 @@ press('xt')
 assert(count(0) == 0 and count(1) == errors and count(2) == hints, 'warning filter lost after re-enabling diagnostics')
 press('xw')
 assert(count(0) == warnings and count(1) == errors and count(2) == hints, 'warning display was not restored')
+assert_inline_options()
 print('inline warning toggle passed')

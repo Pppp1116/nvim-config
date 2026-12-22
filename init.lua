@@ -566,7 +566,7 @@ map('n', '<leader>=', '<C-w>=', { desc = 'Equalize split sizes' })
 
 -- Diagnostics and manual formatting.
 map('n', '<leader>xd', vim.diagnostic.open_float, { desc = 'Show diagnostic' })
-local inline_diagnostic_options = { spacing = 2 }
+local inline_diagnostic_options = { spacing = 2, prefix = '│' }
 map('n', '<leader>xt', function()
   vim.diagnostic.enable(not vim.diagnostic.is_enabled())
 end, { desc = 'Toggle all diagnostics' })

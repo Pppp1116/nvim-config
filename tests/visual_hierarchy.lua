@@ -11,6 +11,16 @@ local function highlights(expect_mocha)
     local function rgb(hex)
       return tonumber(hex:sub(2), 16)
     end
+    for kind, color in pairs({ Error = mocha.red, Warn = '#d4b68a',
+      Info = mocha.sky, Hint = mocha.overlay1 }) do
+      local virtual = hl('DiagnosticVirtualText' .. kind)
+      assert(virtual.fg == rgb(color) and not virtual.bg and not virtual.italic,
+        'diagnostic message color or style: ' .. kind)
+      assert(hl('DiagnosticSign' .. kind).fg == rgb(color), 'diagnostic sign: ' .. kind)
+      local under = hl('DiagnosticUnderline' .. kind)
+      assert(under.sp == rgb(color) and (under.underline or under.undercurl),
+        'diagnostic underline: ' .. kind)
+    end
     local hints = hl('LspInlayHint')
     assert(hints.fg == rgb(mocha.overlay0) and hints.bg == nil,
       'inlay hints should use the muted Mocha foreground without a background')

@@ -112,6 +112,18 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'LspInlayHint', hint)
 
   if vim.g.colors_name == 'catppuccin-mocha' then
+    -- Keep diagnostic messages visible without tinted blocks or italics.
+    local diagnostic_colors = { Error = palette.red, Warn = '#d4b68a',
+      Info = palette.sky, Hint = palette.overlay1 }
+    for kind, color in pairs(diagnostic_colors) do
+      vim.api.nvim_set_hl(0, 'DiagnosticVirtualText' .. kind, { fg = color })
+      vim.api.nvim_set_hl(0, 'DiagnosticVirtualLines' .. kind, { fg = color })
+      vim.api.nvim_set_hl(0, 'DiagnosticSign' .. kind, { fg = color })
+      local underline = vim.api.nvim_get_hl(0, { name = 'DiagnosticUnderline' .. kind, link = false })
+      underline.sp = color
+      vim.api.nvim_set_hl(0, 'DiagnosticUnderline' .. kind, underline)
+    end
+
     -- Focus palette: use color for roles, not every individual token.
     local focus = {
       ['@keyword'] = '#9cace7',
