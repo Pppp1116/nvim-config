@@ -103,7 +103,15 @@ require('lazy').setup({
         lualine_y = { { 'filetype', cond = function() return vim.o.columns >= 80 end } },
         lualine_z = { 'location', 'progress' },
       },
-      extensions = { 'oil', 'quickfix' },
+      extensions = {
+        { filetypes = { 'oil' }, sections = {
+          lualine_a = { 'mode' },
+          lualine_c = { function() return vim.bo.modified and 'Pending changes' or 'Files' end },
+          lualine_y = { 'filetype' },
+          lualine_z = { 'location', 'progress' },
+        } },
+        'quickfix',
+      },
     },
   },
   {
@@ -261,6 +269,7 @@ require('lazy').setup({
       default_file_explorer = true,
       -- File-extension and named-directory icons; Kitty bundles the symbol font.
       columns = { 'icon' },
+      win_options = { winhighlight = require('ui').oil_winhighlight() },
       keymaps = {
         ['<C-s>'] = false,
         ['<C-l>'] = false,

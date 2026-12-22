@@ -2,6 +2,22 @@ local M = {}
 
 local paths = {}
 local winbar = "%!v:lua.require'ui'.winbar()"
+local oil_groups = {
+  'OilDir', 'OilDirIcon', 'OilFile', 'OilHidden', 'OilDirHidden', 'OilFileHidden',
+  'OilLink', 'OilLinkTarget', 'OilOrphanLink', 'OilOrphanLinkTarget', 'OilSocket',
+  'LineNr', 'CursorLineNr', 'CursorLine',
+  'MiniIconsAzure', 'MiniIconsBlue', 'MiniIconsCyan', 'MiniIconsGreen', 'MiniIconsGrey',
+  'MiniIconsOrange', 'MiniIconsPurple', 'MiniIconsRed', 'MiniIconsYellow',
+}
+
+function M.oil_winhighlight()
+  local mappings = {}
+  for _, group in ipairs(oil_groups) do
+    mappings[#mappings + 1] = group .. ':UserOil' .. group
+  end
+  return table.concat(mappings, ',')
+end
+
 local context_kinds = { [2] = true, [3] = true, [4] = true, [5] = true,
   [6] = true, [9] = true, [10] = true, [11] = true, [12] = true, [23] = true }
 
@@ -75,8 +91,40 @@ local function escape(value)
   return value:gsub('%%', '%%%%')
 end
 
+local function oil_path(win, buf)
+  local name = vim.api.nvim_buf_get_name(buf)
+  local tabnr, winnr = unpack(vim.fn.win_id2tabwin(win))
+  local cwd = vim.fn.getcwd(winnr, tabnr)
+  local cached = paths[buf]
+  if cached and cached.name == name and cached.cwd == cwd then return cached.path end
+  local dir = require('oil').get_current_dir(buf)
+  local path = name
+  if dir then
+    dir = vim.fs.normalize(dir)
+    local base = vim.fs.root(dir, '.git') or cwd
+    local relative = vim.fs.relpath(base, dir)
+    if relative then
+      local root = vim.fn.fnamemodify(base, ':t')
+      path = (root ~= '' and root .. '/' or '/') .. (relative == '.' and '' or relative)
+    else
+      path = vim.fn.fnamemodify(dir, ':~')
+    end
+    if not vim.endswith(path, '/') then path = path .. '/' end
+  end
+  -- Cache by directory buffer name, like the source winbar.
+  paths[buf] = { name = name, path = path, cwd = cwd }
+  return path
+end
+
 function M.winbar()
   local win = vim.g.statusline_winid or vim.api.nvim_get_current_win()
+  if not vim.api.nvim_win_is_valid(win) then return '' end
+  local current_buf = vim.api.nvim_win_get_buf(win)
+  if vim.bo[current_buf].filetype == 'oil' then
+    local width = vim.api.nvim_win_get_width(win) - 2
+    if width <= 0 then return '' end
+    return '%#UserWinBarPath# ' .. escape(shorten_left(oil_path(win, current_buf), width)) .. ' '
+  end
   local buf, name = source_buffer(win)
   if not buf then return '' end
   local path = display_path(buf, name)
@@ -98,6 +146,21 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'UserWinBarPath', { fg = palette.text, bg = palette.mantle })
   vim.api.nvim_set_hl(0, 'UserWinBarSeparator', { fg = palette.overlay1, bg = palette.mantle })
   vim.api.nvim_set_hl(0, 'UserWinBarContext', { fg = palette.subtext1, bg = palette.mantle })
+
+  -- Use window-local mappings so file icons elsewhere keep their own colors.
+  local oil_colors = {
+    OilDir = palette.blue, OilDirIcon = palette.overlay1, OilFile = palette.text,
+    OilHidden = palette.overlay1, OilDirHidden = palette.overlay2, OilFileHidden = palette.overlay1,
+    OilLink = palette.subtext1, OilLinkTarget = palette.overlay1,
+    OilOrphanLink = palette.red, OilOrphanLinkTarget = palette.red, OilSocket = palette.teal,
+    LineNr = palette.surface2, CursorLineNr = '#9cace7',
+  }
+  for _, name in ipairs(oil_groups) do
+    local value = { fg = oil_colors[name] or palette.overlay1 }
+    if name == 'CursorLine' then value = { bg = palette.surface0 } end
+    if vim.g.colors_name ~= 'catppuccin-mocha' then value = { link = name } end
+    vim.api.nvim_set_hl(0, 'UserOil' .. name, value)
+  end
 
   local mocha = require('catppuccin.palettes.mocha')
   vim.api.nvim_set_hl(0, 'CurSearch', { fg = mocha.base, bg = mocha.yellow, bold = true })
@@ -169,7 +232,8 @@ function M.setup()
   vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
   local function update_window()
     local win = vim.api.nvim_get_current_win()
-    local desired = source_buffer(win) and winbar or ''
+    local is_oil = vim.bo.filetype == 'oil' and vim.api.nvim_win_get_config(win).relative == ''
+    local desired = (is_oil or source_buffer(win)) and winbar or ''
     if vim.wo[win].winbar ~= desired then vim.wo[win].winbar = desired end
     local trailing = vim.w[win].trailing_whitespace_match
     if vim.bo.buftype == '' and vim.bo.filetype ~= 'oil' then
