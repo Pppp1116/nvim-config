@@ -203,8 +203,9 @@ Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
 Inactive splits have slightly darker backgrounds. Matching brackets use a peach
 highlight, and inlay hints use muted text without a separate background.
-Parameter labels are more subdued than inferred types; syntax punctuation is
-muted and function parameters use neutral text. Space uh toggles the hints for the
+Parameter labels are more subdued than inferred types. The Focus palette
+uses cool periwinkle keywords (normal weight), muted types, modules and
+punctuation, blue functions, and neutral variables. Space uh toggles the hints for the
 current buffer. Parameter-name hints stay before the Insert-mode cursor; type
 hints keep their native placement. If Neovim changes its internal renderer,
 the cursor adjustment falls back to the native behavior with a warning.

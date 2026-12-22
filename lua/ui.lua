@@ -112,18 +112,31 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'LspInlayHint', hint)
 
   if vim.g.colors_name == 'catppuccin-mocha' then
-    -- Give structure and annotations less visual weight than executable code.
-    for _, group in ipairs({ '@punctuation.delimiter', '@punctuation.bracket', '@punctuation.special' }) do
-      vim.api.nvim_set_hl(0, group, { fg = palette.overlay2 })
+    -- Focus palette: use color for roles, not every individual token.
+    local focus = {
+      ['@keyword'] = '#9cace7',
+      ['@type'] = palette.subtext1,
+      ['@module'] = palette.overlay2,
+      ['@variable'] = palette.text,
+      ['@constant'] = palette.peach,
+      ['@function'] = palette.blue,
+      ['@punctuation'] = palette.overlay1,
+      ['@operator'] = palette.overlay2,
+    }
+    -- Apply to Catppuccin's explicit subgroups (including Rust-specific
+    -- captures), rather than leaving a more colorful child group in place.
+    for group in pairs(vim.api.nvim_get_hl(0, {})) do
+      local color = focus[group:match('^(@[^%.]+)')]
+      if color then vim.api.nvim_set_hl(0, group, { fg = color }) end
     end
-    vim.api.nvim_set_hl(0, '@operator', { fg = palette.sky })
+    for group, color in pairs(focus) do
+      vim.api.nvim_set_hl(0, group, { fg = color })
+    end
     vim.api.nvim_set_hl(0, '@comment', { fg = palette.overlay1, italic = true })
-    vim.api.nvim_set_hl(0, '@variable.parameter', { fg = palette.text })
-    vim.api.nvim_set_hl(0, '@variable.member', { fg = palette.lavender })
     vim.api.nvim_set_hl(0, '@lsp.type.parameter', { link = '@variable.parameter' })
     vim.api.nvim_set_hl(0, '@lsp.type.property', { link = '@variable.member' })
-    vim.api.nvim_set_hl(0, 'UserParameterInlayHint', { fg = palette.overlay1 })
-    vim.api.nvim_set_hl(0, 'UserTypeInlayHint', { fg = palette.subtext0 })
+    vim.api.nvim_set_hl(0, 'UserParameterInlayHint', { fg = palette.overlay0 })
+    vim.api.nvim_set_hl(0, 'UserTypeInlayHint', { fg = palette.overlay1 })
   else
     vim.api.nvim_set_hl(0, 'UserParameterInlayHint', { link = 'LspInlayHint' })
     vim.api.nvim_set_hl(0, 'UserTypeInlayHint', { link = 'LspInlayHint' })

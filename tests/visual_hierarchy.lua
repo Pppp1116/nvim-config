@@ -14,15 +14,25 @@ local function highlights(expect_mocha)
     local hints = hl('LspInlayHint')
     assert(hints.fg == rgb(mocha.overlay0) and hints.bg == nil,
       'inlay hints should use the muted Mocha foreground without a background')
-    assert(hl('UserParameterInlayHint').fg == rgb(mocha.overlay1), 'parameter hint color')
-    assert(hl('UserTypeInlayHint').fg == rgb(mocha.subtext0), 'type hint color')
+    assert(hl('UserParameterInlayHint').fg == rgb(mocha.overlay0), 'parameter hint color')
+    assert(hl('UserTypeInlayHint').fg == rgb(mocha.overlay1), 'type hint color')
     assert(hl('@variable.parameter').fg == rgb(mocha.text), 'parameter name color')
     assert(hl('@lsp.type.parameter').fg == rgb(mocha.text), 'semantic parameter name color')
-    assert(hl('@variable.member').fg == rgb(mocha.lavender), 'member name color')
-    assert(hl('@lsp.type.property').fg == rgb(mocha.lavender), 'semantic member name color')
-    assert(hl('@punctuation.bracket').fg == rgb(mocha.overlay2), 'bracket color')
+    assert(hl('@variable.member').fg == rgb(mocha.text), 'member name color')
+    assert(hl('@lsp.type.property').fg == rgb(mocha.text), 'semantic member name color')
+    assert(hl('@punctuation.bracket').fg == rgb(mocha.overlay1), 'bracket color')
     assert(hl('@comment').fg == rgb(mocha.overlay1) and hl('@comment').italic, 'comment style')
-    assert(hl('@operator').fg == rgb(mocha.sky), 'operator color')
+    assert(hl('@operator').fg == rgb(mocha.overlay2), 'operator color')
+    for _, name in ipairs({ '@keyword', '@keyword.function', '@keyword.conditional', '@keyword.modifier' }) do
+      local keyword = hl(name)
+      assert(keyword.fg == 0x9cace7 and not keyword.bold, 'keyword color or weight: ' .. name)
+    end
+    for group, color in pairs({
+      ['@type'] = mocha.subtext1, ['@module'] = mocha.overlay2,
+      ['@function'] = mocha.blue, ['@constant'] = mocha.peach,
+    }) do
+      assert(hl(group).fg == rgb(color), 'focus color: ' .. group)
+    end
     local brackets = hl('MatchParen')
     assert(brackets.fg == rgb(mocha.peach) and brackets.bg == rgb(colors.darken(mocha.surface1, 0.70, mocha.base))
       and brackets.bold, 'matching brackets should use Catppuccin Mocha colors')
