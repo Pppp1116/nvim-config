@@ -63,13 +63,23 @@ function M.complete(source, context, item, done, apply)
     return done()
   end
 
-  local edit = item.textEdit
-  local first, last = edit.range.start, edit.range['end']
-  if first.line ~= row - 1 or last.line ~= row - 1 or first.character > col or last.character < col then
-    return done()
+  -- Blink can refresh the menu context after a skip while retaining an item
+  -- fetched before it. In that case the acceptance cursor is already past
+  -- the enclosing closer. Protect the text from the item's original cursor
+  -- as well as from the acceptance cursor.
+  local item_col = math.min(item.cursor_column or col, col)
+  local delimiter = context.line:find('[()%[%]{}]', item_col + 1)
+  local insert_col = col
+  if delimiter and delimiter <= col then
+    if not context.line:sub(delimiter, col):match('^[%)%]%}]+$') then return done() end
+    insert_col = delimiter - 1
   end
 
-  local delimiter = context.line:find('[()%[%]{}]', col + 1)
+  local edit = item.textEdit
+  local first, last = edit.range.start, edit.range['end']
+  if first.line ~= row - 1 or last.line ~= row - 1 or first.character > insert_col or last.character < insert_col then
+    return done()
+  end
   if delimiter then last.character = math.min(last.character, delimiter - 1) end
 
   -- Keep an existing argument list when the server also supplies a call snippet.
@@ -82,7 +92,7 @@ function M.complete(source, context, item, done, apply)
   end
 
   -- Snippets expand at the cursor after Blink applies the replacement.
-  if current_col ~= col then api.nvim_win_set_cursor(0, context.cursor) end
+  if current_col ~= insert_col then api.nvim_win_set_cursor(0, { row, insert_col }) end
   return source:execute(context, item, done, apply)
 end
 

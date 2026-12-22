@@ -56,7 +56,7 @@ local function test_completion(client)
         if method == 'completionItem/resolve' then
           local original_handler = handler
           handler = function(err, result, context, config)
-            if opts.move then input('<Right>') end
+            if opts.move then input(type(opts.move) == 'string' and opts.move or '<Right>') end
             vim.defer_fn(function()
               moved = api.nvim_win_get_cursor(0)[2] == col + 1
               if opts.range then
@@ -98,6 +98,7 @@ local function test_completion(client)
 
   complete('method', '    outer(item.method());')
   complete('method', '    outer(item.method());', { move = true })
+  complete('method', '    outer(item.method());', { move = ')' })
   complete('method_arg', '    outer(item.method_arg(n));')
   complete('method_arg', '    outer(item.method_arg(42));',
     { line = '    outer(item.method_ar(42));', suffix = '(42)' })
@@ -108,8 +109,92 @@ local function test_completion(client)
   complete('method', source[source_row], { move = true, range = { 1, 1 } })
 end
 
+-- Replay the cached-item race through the real completion menu. The item
+-- comes from rust-analyzer at the original cursor, but the menu receives it
+-- once the cursor has crossed the enclosing delimiter. Use actual typing
+-- and acceptance keys, with only the asynchronous delivery controlled here.
+local function test_cached_completion()
+  local list = require('blink.cmp.completion.list')
+  local trigger = require('blink.cmp.completion.trigger')
+  local context = require('blink.cmp.completion.trigger.context')
+  local sources = require('blink.cmp.sources.lib')
+
+  for _, case in ipairs({
+    { line = '    outer(item);', suffix = ');', close = ')', accept = '<Tab>' },
+    { line = '    let _ = [item];', suffix = '];', close = ']', accept = '<CR>' },
+    { line = '    outer({item});', suffix = '});', close = '}', accept = '<Tab>' },
+    { line = '    outer([item]);', suffix = ']);', close = '])', accept = '<CR>' },
+    { line = '    outer(item);', suffix = ');', close = ')', accept = '<CR>', cached_prefix = true },
+  }) do
+    api.nvim_buf_set_lines(0, 0, -1, false, source)
+    api.nvim_buf_set_lines(0, source_row - 1, source_row, false, { case.line })
+    api.nvim_win_set_cursor(0, { source_row, 0 })
+    put_cursor_before_close(case.suffix)
+    input('i' .. (case.cached_prefix and '.m' or '.met'))
+    wait_for(function()
+      return vim.fn.mode() == 'i' and api.nvim_get_current_line():find(case.cached_prefix and 'item.m' or 'item.met', 1, true)
+    end, 'did not type the completion prefix')
+    assert(cmp.show({ providers = { 'lsp' } }))
+    local item = wait_for(function()
+      for _, candidate in ipairs(cmp.get_items()) do
+        if candidate.filterText == 'method' and candidate.client_name == 'rust-analyzer' then
+          return vim.deepcopy(candidate)
+        end
+      end
+    end, 'rust-analyzer did not provide the cached method')
+    local old_context = list.context
+    if case.cached_prefix then
+      input('et')
+      wait_for(function() return api.nvim_get_current_line():find('item.met', 1, true) end, 'did not finish typing the prefix')
+    end
+
+    local before = api.nvim_get_current_line()
+    local col = api.nvim_win_get_cursor(0)[2]
+    input(case.close)
+    wait_for(function() return api.nvim_win_get_cursor(0)[2] == col + #case.close end,
+      'typing the existing closer did not skip it')
+    eq(before, api.nvim_get_current_line())
+
+    -- Blink may update the trigger context on an ignored cursor move and
+    -- subsequently present cached items fetched for the previous cursor.
+    local refreshed = context.new({
+      id = old_context.id, providers = old_context.providers,
+      initial_trigger_kind = old_context.trigger.initial_kind, trigger_kind = 'keyword',
+    })
+    trigger.context = refreshed
+    sources.emit_completions(refreshed, { lsp = { item } })
+    wait_for(function()
+      return cmp.is_visible() and list.context == refreshed and #cmp.get_items() == 1
+    end, 'cached completion did not reach the refreshed menu')
+    if case.accept == '<CR>' then
+      input('<C-j>')
+      wait_for(function() return cmp.get_selected_item() ~= nil end, 'method was not selected')
+    end
+    input(case.accept)
+    wait_for(function() return api.nvim_get_current_line():find('item.method()', 1, true) end,
+      'cached method was not accepted')
+    local expected = case.line:gsub('item', 'item.method()')
+    eq(expected, api.nvim_get_current_line())
+
+    -- The inserted call is complete, and the original enclosing closers
+    -- still belong to their outer expressions and can be skipped normally.
+    local after = api.nvim_win_get_cursor(0)[2]
+    input(case.close)
+    wait_for(function() return api.nvim_win_get_cursor(0)[2] == after + #case.close end,
+      'completion left the cursor outside its original enclosing brackets')
+    eq(expected, api.nvim_get_current_line())
+    input('<Esc>')
+    wait_for(function() return vim.fn.mode() == 'n' end, 'did not leave Insert mode')
+    vim.snippet.stop()
+  end
+end
+
 local function test_typing()
   local cases = {
+    { 'fn main() { outer(value|); }', '.method()X', 'fn main() { outer(value.method()X); }' },
+    { 'fn main() { outer(inner(value|)); }', '.method()X', 'fn main() { outer(inner(value.method()X)); }' },
+    { 'fn main() { let x = [value|]; }', '[0]X', 'fn main() { let x = [value[0]X]; }' },
+    { 'fn main() { outer({|}); }', '{42}X', 'fn main() { outer({{42}X}); }' },
     { 'fn main() { outer(inner(42|); }', ')', 'fn main() { outer(inner(42)); }' },
     { 'fn main() { outer(inner(42|)); }', ')X', 'fn main() { outer(inner(42)X); }' },
     { 'fn main() { outer(inner(42|), next(3); }', ')X', 'fn main() { outer(inner(42)X, next(3); }' },
@@ -186,6 +271,7 @@ local function run()
   end, 'rust-analyzer did not finish loading the project', 15000)
 
   test_completion(client)
+  test_cached_completion()
   test_typing()
 end
 
