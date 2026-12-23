@@ -18,11 +18,11 @@ function M.setup()
       if not ok or not clean_live_swap(info) then return end
       if disk_for_session then vim.v.swapchoice = 'e'; return end
 
-      local message = ('Swap conflict: %s\nAnother local Neovim session is running (PID %d).\n'
-        .. 'Swap reports no unsaved changes. Opening the disk version keeps the other swap intact.')
+      local message = ('Swap conflict: %s\nActive local session (PID %d) | No changes recorded in swap.\n'
+        .. 'Edit opens disk once; Load all applies to clean conflicts until :SwapAsk or exit.')
         :format(vim.fn.fnamemodify(info.fname, ':~:.'), info.pid)
       local choice = vim.fn.confirm(message,
-        '&Open read-only\n&Edit disk version\nEdit a&ll clean conflicts this session\n&Recover\n&Quit\n&Abort\n&Details',
+        '&Open read-only\n&Edit disk\n&Load all clean\n&Recover\n&Quit\n&Abort\n&Details',
         5, 'Warning')
       if choice == 3 then
         disk_for_session = true

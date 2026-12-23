@@ -33,7 +33,7 @@ def spawn(*args):
 
 def compact(child):
     child.expect("Swap conflict")
-    child.expect("clean conflicts this session")
+    child.expect(r"\(L\)oad all clean")
 
 
 with tempfile.TemporaryDirectory(prefix="nvim-swap-conflict-") as directory:
