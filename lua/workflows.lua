@@ -197,6 +197,7 @@ end
 
 -- Jump from a quickfix entry or a rustc output line to its source location.
 function M.jump_to_compiler_location(reuse_source_window)
+  local origin_win = vim.api.nvim_get_current_win()
   local row = vim.fn.line('.')
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local path, line, column = source_location(lines[row] or '')
@@ -316,7 +317,20 @@ function M.jump_to_compiler_location(reuse_source_window)
   -- A target already visible in a code pane may contain unsaved edits.
   if not reuse_source_window or vim.fs.normalize(vim.api.nvim_buf_get_name(0))
       ~= vim.fs.normalize(vim.fn.fnamemodify(filename, ':p')) then
-    vim.cmd.edit(vim.fn.fnameescape(filename))
+    local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(filename))
+    if not ok then
+      if not tostring(err):find('E325:', 1, true) then error(err) end
+      -- A declined swap conflict is a normal cancellation. If Neovim opened
+      -- the requested buffer anyway, finish the jump without a Lua traceback.
+    end
+    if vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+        ~= vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
+        or not vim.api.nvim_buf_is_loaded(0) then
+      if reuse_source_window and vim.api.nvim_win_is_valid(origin_win) then
+        vim.api.nvim_set_current_win(origin_win)
+      end
+      return
+    end
   end
   local target = math.max(1, math.min(line or 1, vim.api.nvim_buf_line_count(0)))
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
