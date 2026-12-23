@@ -23,6 +23,18 @@ local ok, err = xpcall(function()
   end), 'missing write error')
 
   vim.bo.readonly = false
+  -- A write can return without throwing even though it was declined
+  -- (for example, 'n' at Neovim's overwrite confirmation).
+  local cancel = vim.api.nvim_create_autocmd('BufWriteCmd', {
+    buffer = 0, callback = function() end,
+  })
+  vim.cmd('Build ' .. command)
+  vim.api.nvim_del_autocmd(cancel)
+  assert(not vim.iter(notifications):any(function(n) return n.msg == 'Build: ' .. command end),
+    'build was started with a canceled save')
+  assert(vim.fn.filereadable(started) == 0 and vim.bo.modified,
+    'canceled write should preserve the modified buffer without starting the build')
+
   vim.cmd('Build grep -qx fresh input.txt && ' .. command)
   assert(vim.wait(2500, function() return vim.fn.filereadable(started) == 1 end),
     'build did not see the saved file')

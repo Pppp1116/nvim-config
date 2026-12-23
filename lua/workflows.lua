@@ -144,7 +144,12 @@ function M.save_all()
       local name = vim.api.nvim_buf_get_name(bufnr)
       if name ~= '' and (buftype == '' or buftype == 'acwrite') and vim.bo[bufnr].filetype ~= 'oil' then
         local ok, err = pcall(vim.api.nvim_buf_call, bufnr, function() vim.cmd.write() end)
-        if not ok then failures[#failures + 1] = name .. ': ' .. tostring(err) end
+        if not ok then
+          failures[#failures + 1] = name .. ': ' .. tostring(err)
+        elseif vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].modified then
+          -- Declining an overwrite can return normally without saving.
+          failures[#failures + 1] = name .. ': save canceled or unsaved changes remain'
+        end
       end
     end
   end
