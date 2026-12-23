@@ -5,9 +5,13 @@ local forward = {}
 local leaving
 local replaying = false
 
+local function is_source(buf)
+  return api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == ''
+    and vim.bo[buf].filetype ~= 'oil' and api.nvim_buf_get_name(buf) ~= ''
+end
+
 local function is_file(win, buf)
-  return vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= ''
-    and api.nvim_win_get_config(win).relative == ''
+  return is_source(buf) and api.nvim_win_get_config(win).relative == ''
 end
 
 local function location()
@@ -73,21 +77,35 @@ end
 local function traverse(from, to)
   for _ = 1, vim.v.count1 do
     local current = location()
+    local pending = leaving
+    local in_oil = vim.bo[current.buf].filetype == 'oil'
+    local returning_from_oil = from == history and in_oil
+      and pending and is_source(pending.buf)
     local target
-    repeat
-      target = table.remove(from)
-      if not target then return end
-    until api.nvim_buf_is_valid(target.buf) and not same_place(target, current)
+    if returning_from_oil then
+      target = pending
+    else
+      repeat
+        target = table.remove(from)
+        if not target then return end
+      until is_source(target.buf) and not same_place(target, current)
+    end
 
     replaying = true
     local ok, err = pcall(restore, target)
     replaying = false
     if not ok then
-      push(from, target)
+      leaving = pending
+      if not returning_from_oil then push(from, target) end
       vim.notify(tostring(err), vim.log.levels.WARN)
       return
     end
-    push(to, current)
+    if is_source(current.buf) then
+      push(to, current)
+    elseif not returning_from_oil and in_oil
+        and pending and is_source(pending.buf) and not same_place(pending, target) then
+      push(to, pending)
+    end
   end
 end
 
@@ -109,14 +127,15 @@ function M.setup()
       leaving = nil
     end,
   })
-  vim.keymap.set('n', '<leader>o', '<C-o>', { desc = 'Go backward in the jumplist' })
-  vim.keymap.set('n', '<leader>i', '<C-i>', { desc = 'Go forward in the jumplist' })
-  -- Neovim needs mappings for both keys to distinguish Tab from Ctrl+I.
-  vim.keymap.set('n', '<Tab>', '<C-i>', { desc = 'Go forward in the jumplist' })
-  vim.keymap.set('n', '<leader>O', function() traverse(history, forward) end,
-    { desc = 'Go back to previous file or definition origin' })
-  vim.keymap.set('n', '<leader>I', function() traverse(forward, history) end,
-    { desc = 'Go forward in file and definition history' })
+  local function back() traverse(history, forward) end
+  local function next_location() traverse(forward, history) end
+  for _, key in ipairs({ '<C-o>', '<leader>o' }) do
+    vim.keymap.set('n', key, back, { desc = 'Go back to previous file or definition origin' })
+  end
+  -- Keep Ctrl+I for split navigation; Tab remains a distinct forward binding.
+  for _, key in ipairs({ '<leader>i', '<Tab>' }) do
+    vim.keymap.set('n', key, next_location, { desc = 'Go forward in file and definition history' })
+  end
 end
 
 return M

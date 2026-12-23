@@ -196,7 +196,7 @@ terminal_cwd = function()
 end
 
 -- Jump from a quickfix entry or a rustc output line to its source location.
-function M.jump_to_compiler_location()
+function M.jump_to_compiler_location(reuse_source_window)
   local row = vim.fn.line('.')
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local path, line, column = source_location(lines[row] or '')
@@ -274,7 +274,32 @@ function M.jump_to_compiler_location()
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
   end
-  if list then
+  if reuse_source_window then
+    -- Resolve the source before leaving the terminal (its cwd can differ).
+    local api = vim.api
+    local current = api.nvim_get_current_win()
+    local previous = vim.fn.win_getid(vim.fn.winnr('#'))
+    local target, fallback
+    local wanted = vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
+    for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
+      local buf = api.nvim_win_get_buf(win)
+      local name = api.nvim_buf_get_name(buf)
+      if win ~= current and api.nvim_win_get_config(win).relative == ''
+          and vim.bo[buf].buftype == '' and vim.bo[buf].filetype ~= 'oil' and name ~= '' then
+        if vim.fs.normalize(name) == wanted then
+          target = win
+          break
+        end
+        if not fallback or win == previous then fallback = win end
+      end
+    end
+    target = target or fallback
+    if not target then
+      vim.notify('No existing source window', vim.log.levels.INFO)
+      return
+    end
+    api.nvim_set_current_win(target)
+  elseif list then
     local target = is_loclist and list.filewinid or vim.fn.win_getid(vim.fn.winnr('#'))
     local function editor_window(win)
       return win and win > 0 and vim.api.nvim_win_is_valid(win)
@@ -288,7 +313,11 @@ function M.jump_to_compiler_location()
     end
     if editor_window(target) then vim.api.nvim_set_current_win(target) end
   end
-  vim.cmd.edit(vim.fn.fnameescape(filename))
+  -- A target already visible in a code pane may contain unsaved edits.
+  if not reuse_source_window or vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+      ~= vim.fs.normalize(vim.fn.fnamemodify(filename, ':p')) then
+    vim.cmd.edit(vim.fn.fnameescape(filename))
+  end
   local target = math.max(1, math.min(line or 1, vim.api.nvim_buf_line_count(0)))
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
   local byte_col = math.max(0, (column or 1) - 1)
@@ -471,6 +500,8 @@ function M.setup()
       vim.b[event.buf].compiler_terminal_cwd =
         cwd and vim.fn.isdirectory(cwd) == 1 and cwd or vim.fn.getcwd()
       bind_output_jump(event.buf)
+      vim.keymap.set('n', 'gD', function() M.jump_to_compiler_location(true) end,
+        { buffer = event.buf, desc = 'Go to compiler source in existing code window' })
       if event.buf == vim.api.nvim_get_current_buf() then vim.cmd.startinsert() end
     end,
   })

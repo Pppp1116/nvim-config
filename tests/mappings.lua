@@ -18,8 +18,7 @@ local global = {
   di = 'Debug step into', ['do'] = 'Debug step out',
   tt = 'Run current lit test',
   v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
-  o = 'Go backward in the jumplist', i = 'Go forward in the jumplist',
-  O = 'Go back to previous file or definition origin', I = 'Go forward in file and definition history',
+  o = 'Go back to previous file or definition origin', i = 'Go forward in file and definition history',
 }
 for key, description in pairs(global) do
   local item = mapping(key)
@@ -27,7 +26,7 @@ for key, description in pairs(global) do
 end
 
 local obsolete = { 'fS', 'ca', 'f', 'gB', 'hb', 'hs', 'hp', 'hd', 'ug', 'ub',
-  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr' }
+  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr', 'O', 'I' }
 for _, key in ipairs(obsolete) do
   check(not mapping(key), 'obsolete or reserved global mapping: Space ' .. key)
 end

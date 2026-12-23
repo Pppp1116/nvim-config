@@ -21,8 +21,8 @@ and Space cf to format and save the current file.
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | gd / grr / K | Open web link or go to definition / references / documentation |
-| Space o / i | Go backward / forward in Neovim’s jumplist |
-| Space O / I | Go backward / forward through file switches and definition jumps |
+| Ctrl+O / Space o | Go back through file switches and definition jumps |
+| Space i / Tab (Normal mode) | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
@@ -102,10 +102,10 @@ and Space cf to format and save the current file.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
-Space o and Space i use the native jumplist. Space O and Space I follow a session
-history of file switches and definition jumps. In-file motions leave the file
-history intact. A new file switch or definition jump clears its forward history.
-Tab also advances the jumplist in Normal mode. Ctrl+I requires a terminal that
+Ctrl+O and Space o go back through the same session history of file switches
+and definition jumps. Space i and Normal-mode Tab go forward. Oil and anonymous
+buffers are not history destinations. In-file motions leave this history intact.
+A new file switch or definition jump clears its forward history. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.
 Structural motions and assignment objects use Tree-sitter captures in Rust, C,
@@ -151,7 +151,9 @@ Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
 Neovim terminal buffer, press `jk` to enter Normal mode first. In quickfix and
 terminal output, `gd` also jumps from compiler diagnostics to their source
 lines. Relative terminal paths use the shell's current directory, including
-after `cd`.
+after `cd`. In terminal Normal mode, `gD` opens the diagnostic in an existing
+code window, preserving the terminal. With no code window open, it does not
+change windows or create a split.
 
 ## Editing and completion
 

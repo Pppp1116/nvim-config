@@ -3,6 +3,7 @@ local phase = assert(vim.env.NVIM_JUMP_TEST_PHASE)
 
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
+  nested = true, -- Exercise real BufLeave/BufEnter events during the simulated edits.
   callback = function()
     local ok, err = xpcall(function()
       if phase == 'seed' then
