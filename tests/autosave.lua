@@ -14,6 +14,8 @@ local ok, err = xpcall(function()
   vim.cmd.edit(vim.fn.fnameescape(blocked))
   local blocked_buf = vim.api.nvim_get_current_buf()
   assert(vim.bo.swapfile, 'swap recovery was disabled')
+  assert(#vim.api.nvim_get_autocmds({ event = 'SwapExists', group = 'nvim.swapfile' }) == 0,
+    'Neovim automatically bypasses live swap conflicts')
   assert(vim.fn.swapname(blocked_buf):find(vim.fn.stdpath('state') .. '/swap/', 1, true) == 1,
     'the swap file is outside the state directory')
   vim.api.nvim_buf_set_lines(blocked_buf, 0, -1, false, { 'unsaved' })

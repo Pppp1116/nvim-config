@@ -158,6 +158,9 @@ change windows or create a split.
 ## Editing and completion
 
 Persistent undo and crash-recovery swap files live in Neovim's state directory.
+A swap warning means another editor is using that file, or recovery data from
+an earlier session remains. Return to the live editor or open read-only;
+after a crash, recover and inspect the changes before deleting the swap file.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
 focus and terminal exit. Use `:term` for an interactive Fish terminal and

@@ -13,6 +13,8 @@ vim.opt.clipboard = ''
 
 -- Keep swap files and persistent undo in Neovim's state directory.
 vim.opt.swapfile = true
+-- Ask before editing a file with a swap owned by another live Nvim process.
+vim.api.nvim_clear_autocmds({ group = 'nvim.swapfile', event = 'SwapExists' })
 vim.opt.undofile = true
 local swap_dir = vim.fn.stdpath('state') .. '/swap'
 vim.fn.mkdir(swap_dir, 'p', 448) -- 0700
