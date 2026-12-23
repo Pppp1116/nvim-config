@@ -1,6 +1,6 @@
 # Neovim for Rust, C, C++, Lua, Python and assembly
 
-The leader key is Space. The Catppuccin Mocha theme matches Kitty. Type `jk` to
+The leader key is Space. The Catppuccin Mocha theme uses a slightly cooler charcoal editor background. Type `jk` to
 return to Normal mode from Insert mode or a selected snippet placeholder and
 save the current file. Escape returns to Normal mode without saving.
 Use Ctrl+S to save the current buffer, Space w to save modified files,

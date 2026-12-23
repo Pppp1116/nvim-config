@@ -8,6 +8,8 @@ local function highlights(expect_mocha)
   if expect_mocha then
     local mocha = require('catppuccin.palettes').get_palette('mocha')
     local colors = require('catppuccin.utils.colors')
+    assert(mocha.base == '#1b1d25', 'wrong charcoal background palette')
+    assert(hl('Normal').bg == 0x1b1d25, 'wrong editor background')
     local function rgb(hex)
       return tonumber(hex:sub(2), 16)
     end
