@@ -103,7 +103,8 @@ and Space cf to format and save the current file.
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
 Ctrl+O and Space o go back through the same session history of file switches
-and definition jumps. Space i and Normal-mode Tab go forward. Oil and anonymous
+and definition jumps, including jumps from terminal diagnostics. Space i and
+Normal-mode Tab go forward. Oil and anonymous
 buffers are not history destinations. In-file motions leave this history intact.
 A new file switch or definition jump clears its forward history. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard

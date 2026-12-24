@@ -10,12 +10,23 @@ local function is_source(buf)
     and vim.bo[buf].filetype ~= 'oil' and api.nvim_buf_get_name(buf) ~= ''
 end
 
+local function is_terminal(buf)
+  return api.nvim_buf_is_valid(buf) and api.nvim_buf_is_loaded(buf)
+    and vim.bo[buf].buftype == 'terminal'
+end
+
+local function is_destination(buf)
+  return is_source(buf) or is_terminal(buf)
+end
+
 local function is_file(win, buf)
   return is_source(buf) and api.nvim_win_get_config(win).relative == ''
 end
 
 local function location()
-  return { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf(), pos = api.nvim_win_get_cursor(0) }
+  local entry = { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf(), pos = api.nvim_win_get_cursor(0) }
+  if is_terminal(entry.buf) then entry.view = vim.fn.winsaveview() end
+  return entry
 end
 
 local function same_place(left, right)
@@ -32,6 +43,16 @@ end
 local function record(from)
   push(history, from)
   forward = {}
+end
+
+-- Only explicit source jumps from a terminal add a terminal history stop.
+-- Entering a terminal, opening Oil, or changing focus still follows file history.
+function M.terminal_origin()
+  if is_terminal(api.nvim_get_current_buf()) then return location() end
+end
+
+function M.record_terminal_jump(from)
+  if from and is_terminal(from.buf) and is_source(api.nvim_get_current_buf()) then record(from) end
 end
 
 function M.definition()
@@ -71,7 +92,11 @@ local function restore(target)
   end
   local row = math.min(target.pos[1], api.nvim_buf_line_count(target.buf))
   api.nvim_win_set_cursor(0, { row, target.pos[2] })
-  vim.cmd('normal! zv')
+  if is_terminal(target.buf) then
+    if target.view then vim.fn.winrestview(target.view) end
+  else
+    vim.cmd('normal! zv')
+  end
 end
 
 local function traverse(from, to)
@@ -88,7 +113,7 @@ local function traverse(from, to)
       repeat
         target = table.remove(from)
         if not target then return end
-      until is_source(target.buf) and not same_place(target, current)
+      until is_destination(target.buf) and not same_place(target, current)
     end
 
     replaying = true
@@ -100,7 +125,7 @@ local function traverse(from, to)
       vim.notify(tostring(err), vim.log.levels.WARN)
       return
     end
-    if is_source(current.buf) then
+    if is_destination(current.buf) then
       push(to, current)
     elseif not returning_from_oil and in_oil
         and pending and is_source(pending.buf) and not same_place(pending, target) then

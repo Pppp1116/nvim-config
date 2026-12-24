@@ -203,6 +203,8 @@ end
 -- Jump from a quickfix entry or a rustc output line to its source location.
 function M.jump_to_compiler_location(reuse_source_window)
   local origin_win = vim.api.nvim_get_current_win()
+  local navigation = require('navigation_history')
+  local terminal_origin = navigation.terminal_origin()
   local row = vim.fn.line('.')
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local path, line, column = source_location(lines[row] or '')
@@ -355,6 +357,7 @@ function M.jump_to_compiler_location(reuse_source_window)
   end
   vim.api.nvim_win_set_cursor(0, { target, math.min(byte_col, #text) })
   vim.cmd('normal! zz')
+  navigation.record_terminal_jump(terminal_origin)
 end
 
 local function run_command(command, root, label)
