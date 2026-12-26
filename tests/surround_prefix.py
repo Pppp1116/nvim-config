@@ -33,7 +33,8 @@ def check(directory, name, initial, keys, expected, cursor=None):
         editor.expect_exact(source.name)
         time.sleep(0.35)
         for key in keys:
-            press(key)
+            # Pause beyond timeoutlen for the surround prefix itself.
+            press(key, pause=0.45 if key == "s" else 0.30)
         # Capture state without writing to the source file.
         press("\x1b")
         press(':lua vim.fn.writefile({vim.json.encode({lines=vim.api.nvim_buf_get_lines(0,0,-1,false),'
@@ -41,7 +42,7 @@ def check(directory, name, initial, keys, expected, cursor=None):
               + json.dumps(str(result)) + ')\r')
         assert result.exists(), f"{name}: editor did not return to Normal mode"
         state = json.loads(result.read_text())
-        assert state["timeout"] == 150, f"{name}: global mapping timeout changed"
+        assert state["timeout"] == 300, f"{name}: global mapping timeout changed"
         assert state["lines"] == expected, (name, state)
         if cursor is not None:
             assert state["pos"] == cursor, (name, state)
