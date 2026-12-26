@@ -7,4 +7,5 @@ for _, close in ipairs({ ')', ']', '}' }) do
   })
   undo[#undo + 1] = 'silent! iunmap <buffer> ' .. close
 end
-vim.b.undo_ftplugin = table.concat(undo, ' | ')
+-- A space before a bar is interpreted as part of the unmap key.
+vim.b.undo_ftplugin = table.concat(undo, '|'):gsub('^|', '')
