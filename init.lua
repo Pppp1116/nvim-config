@@ -273,6 +273,8 @@ require('lazy').setup({
     dependencies = { { 'nvim-mini/mini.icons', opts = {} } },
     opts = {
       default_file_explorer = true,
+      -- Refresh clean Oil views after external filesystem changes.
+      watch_for_changes = true,
       -- File-extension and named-directory icons; Kitty bundles the symbol font.
       columns = { 'icon' },
       win_options = { winhighlight = require('ui').oil_winhighlight() },
