@@ -92,16 +92,9 @@ require('lazy').setup({
         component_separators = '', section_separators = '' },
       sections = {
         lualine_a = { { 'mode', fmt = require('snippet_display').format_mode } },
-        lualine_b = { { 'branch', cond = function() return vim.o.columns >= 80 end } },
+        lualine_b = {},
         lualine_c = { { 'filename', path = 0 } },
         lualine_x = {
-          { 'diff', cond = function() return vim.o.columns >= 100 end,
-            symbols = { added = '+', modified = '~', removed = '-' },
-            source = function()
-              local changes = vim.b.gitsigns_status_dict
-              if not changes then return nil end
-              return { added = changes.added, modified = changes.changed, removed = changes.removed }
-            end },
           { 'diagnostics', cond = function() return vim.diagnostic.is_enabled() end,
             sources = { 'nvim_diagnostic' }, sections = { 'error', 'warn' },
             symbols = { error = 'E:', warn = 'W:' } },
@@ -120,26 +113,12 @@ require('lazy').setup({
       },
     },
   },
-  {
-    'lewis6991/gitsigns.nvim',
-    opts = {
-      current_line_blame = false,
-      current_line_blame_opts = { delay = 1000, virt_text_pos = 'eol' },
-      current_line_blame_formatter = '  <author> · <author_time:%R> · <summary>',
-    },
-  },
   { 'SmiteshP/nvim-navic', opts = { icons = { enabled = false } } },
-  { 'tpope/vim-fugitive', cmd = { 'Git', 'G', 'Gdiffsplit', 'Gvdiffsplit', 'Gread', 'Gwrite' } },
   {
     'mg979/vim-visual-multi',
     branch = 'master',
     keys = { { '<C-n>', mode = { 'n', 'x' } }, { '<C-Down>' }, { '<C-Up>' } },
     init = function() vim.g.VM_leader = '\\' end
-  },
-  {
-    'mfussenegger/nvim-dap',
-    lazy = true,
-    config = function() require('workflows').setup_debugger() end
   },
   {
     'folke/which-key.nvim',
@@ -155,11 +134,7 @@ require('lazy').setup({
         { '<leader>f', group = 'Find' },
         { '<leader>r', group = 'Refactor' },
         { '<leader>c', group = 'Code' },
-        { '<leader>g', group = 'Git' },
         { '<leader>x', group = 'Diagnostics' },
-        { '<leader>b', group = 'Build and run' },
-        { '<leader>t', group = 'Tests' },
-        { '<leader>d', group = 'Debugger' },
         { '<leader>u', group = 'Settings' },
       },
     },
@@ -247,7 +222,8 @@ require('lazy').setup({
     build = ':TSUpdate',
     config = function()
       vim.api.nvim_create_autocmd('FileType', {
-        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust', 'python' },
+        pattern = { 'c', 'cpp', 'asm', 'nasm', 'llvm', 'rust', 'python',
+          'sh', 'bash', 'fish', 'json', 'jsonc', 'toml', 'yaml', 'yaml.*' },
         callback = function(event)
           -- A missing parser leaves the built-in syntax highlighting intact.
           pcall(vim.treesitter.start, event.buf)
@@ -452,7 +428,7 @@ require('lazy').setup({
             return vim.tbl_deep_extend('force', {}, defaults, overrides)
           end,
         },
-        dap = { autoload_configurations = false },
+        dap = { adapter = false, autoload_configurations = false },
       }
     end,
   },
@@ -507,6 +483,12 @@ require('lazy').setup({
         end,
       })
       vim.lsp.enable('lua_ls')
+      -- Use system-installed language servers; keep the same Blink completion
+      -- capabilities and native LSP mappings without another plugin manager.
+      for _, server in ipairs({ 'bashls', 'fish_lsp', 'jsonls', 'taplo', 'yamlls' }) do
+        vim.lsp.config(server, { capabilities = require('blink.cmp').get_lsp_capabilities() })
+        vim.lsp.enable(server)
+      end
     end,
   },
 }, {
@@ -675,8 +657,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }), { bufnr = event.buf })
     end, 'Toggle type hints')
     if client and client.name == 'rust-analyzer' then
-      bind('<leader>br', '<cmd>RustLsp runnables<cr>', 'Rust run targets', 'rust-analyzer')
-      bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests', 'rust-analyzer')
       bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro', 'rust-analyzer')
       bind('<leader>xe', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error', 'rust-analyzer')
       bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions', 'rust-analyzer',
@@ -698,5 +678,5 @@ vim.api.nvim_create_autocmd('BufWipeout', {
   callback = function(event) lsp_keymaps.forget(event.buf) end,
 })
 
--- Set up save, build, and debugger workflows.
+-- Set up saving, external reloads and terminal/quickfix navigation.
 require('workflows').setup()

@@ -177,14 +177,6 @@ local ok, err = xpcall(function()
   cursor(4, #rust[4] - 1)
 
   set(rust, 8)
-  keys(']s]s')
-  cursor(11, 4)
-  keys('[s')
-  cursor(9, 4)
-  keys(']S')
-  cursor(9, #rust[9] - 1)
-  keys(']S[S')
-  cursor(9, #rust[9] - 1)
   keys(']r')
   cursor(12, 4)
   keys(']R')
@@ -236,8 +228,7 @@ local ok, err = xpcall(function()
   cursor(4, assert(python[4]:find('limit', 1, true)) - 1)
   keys(']l]i')
   cursor(7, 12)
-  keys(']s')
-  cursor(8, 16)
+  set(python, 8, 'total')
   eq('(\n                    number + 1\n                )', yank('vi='))
   set(python, 9, 'number')
   eq('total: Count = (\n                    number + 1\n                )', yank('va='))
@@ -247,11 +238,6 @@ local ok, err = xpcall(function()
   cursor(12, #python[12] - 1)
   keys(']f')
   cursor(14, 0)
-  set(python, 4)
-  keys(']s')
-  cursor(4, 4)
-  keys(']s')
-  cursor(6, 8)
   set({ 'if (result := calculate()):', '    print(result)' }, 1, 'result')
   eq('result := calculate()', yank('va='))
 
@@ -259,9 +245,7 @@ local ok, err = xpcall(function()
   local c = { '// setup', 'typedef int Size;', 'struct Pair { Size x, y; };',
     'Size get(void) {', '    Size result = compute(1, 2);', '    return result;', '}' }
   set(c, 1)
-  keys(']s')
-  cursor(2, 0)
-  keys(']t')
+  keys('2]t')
   cursor(3, 0)
   keys(']T')
   cursor(3, #c[3] - 2)
@@ -286,8 +270,7 @@ local ok, err = xpcall(function()
   cursor(3, 0)
   keys(']t')
   cursor(3, 0)
-  keys(']s]s')
-  cursor(4, 23)
+  api.nvim_win_set_cursor(0, { 4, 23 })
   eq('total += 2;', yank('va='))
   set({ '// setup', 'class Forward;' }, 1)
   keys(']t')
@@ -332,7 +315,7 @@ local ok, err = xpcall(function()
   for _, filetype in ipairs({ 'rust', 'c', 'cpp', 'lua', 'python', 'text' }) do
     vim.bo[buf].filetype = filetype
     for mode, globals in pairs(global_maps) do
-      local motions = '[f ]f [F ]F [i ]i [I ]I [l ]l [L ]L [a ]a [A ]A [t ]t [T ]T [r ]r [R ]R [s ]s [S ]S'
+      local motions = '[f ]f [F ]F [i ]i [I ]I [l ]l [L ]L [a ]a [A ]A [t ]t [T ]T [r ]r [R ]R'
       for key in motions:gmatch('%S+') do
         local global = globals[key]
         assert(not global or (mode == 'n' and native_maps[key] == global.desc),
@@ -344,6 +327,9 @@ local ok, err = xpcall(function()
           assert(map.buffer == 1 and map.callback and map.desc:match('^Go to '),
             ('missing structural mapping for %s in %s %s mode'):format(key, filetype, mode))
         end
+      end
+      for key in ('[s ]s [S ]S'):gmatch('%S+') do
+        assert(vim.fn.maparg(key, mode, false, true).buffer ~= 1, 'statement mapping remains: ' .. key)
       end
       for key in ('[e ]e [E ]E'):gmatch('%S+') do
         local map = vim.fn.maparg(key, mode, false, true)

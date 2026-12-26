@@ -1,7 +1,4 @@
 local M = {}
-local build_job
-local last_commands = {}
-local last_tests = {}
 local terminal_cwd
 
 local function current_list()
@@ -11,24 +8,6 @@ local function current_list()
     return vim.fn.getloclist(0, { items = 1, context = 1, filewinid = 1 }), true
   end
   return vim.fn.getqflist({ items = 1, context = 1 }), false
-end
-
--- Keep the process-group leader alive during graceful cancellation. The leader
--- escalates its own group after one second, so no delayed signal can hit a reused
--- process-group ID after the build shell exits.
-local build_supervisor = [[
-trap 'trap "" TERM; sleep 1; kill -KILL -$$' TERM
-"$@" &
-wait "$!"
-]]
-
-local function stop_build(force)
-  local job = build_job
-  if not job or (job.cancelled and not force) then return end
-  job.cancelled = true
-  -- The group may still contain children holding the output pipes even if
-  -- the immediate shell already exited.
-  vim.uv.kill(-job.process.pid, force and 9 or 15)
 end
 
 local function current_path()
@@ -64,36 +43,9 @@ local function current_path()
   return name ~= '' and vim.fs.dirname(name) or vim.fn.getcwd()
 end
 
-function M.project_root()
-  local start = current_path()
-  return vim.fs.root(start, '.git') or M.build_root(start)
-end
-
-function M.build_root(start)
-  start = start or current_path()
-  local git_root = vim.fs.root(start, '.git')
-  local markers = { 'Cargo.toml', 'CMakeLists.txt', 'Makefile' }
-  -- A repository-level build or configured build directory wins over nested CMakeLists.txt files.
-  if git_root then
-    if vim.fn.filereadable(vim.fs.joinpath(git_root, 'build/CMakeCache.txt')) == 1
-        or vim.fn.filereadable(vim.fs.joinpath(git_root, 'llvm/CMakeLists.txt')) == 1 then
-      return git_root
-    end
-    for _, marker in ipairs(markers) do
-      if vim.fn.filereadable(vim.fs.joinpath(git_root, marker)) == 1 then return git_root end
-    end
-  end
-  local dir = start
-  while dir do
-    for _, marker in ipairs(markers) do
-      if vim.fn.filereadable(vim.fs.joinpath(dir, marker)) == 1 then return dir end
-    end
-    if dir == git_root then break end
-    local parent = vim.fs.dirname(dir)
-    if not parent or parent == dir then break end
-    dir = parent
-  end
-  return git_root or start
+-- Resolve relative diagnostic paths in non-Git compiler projects.
+local function root_for_path(start)
+  return vim.fs.root(start, { { 'Cargo.toml', 'CMakeLists.txt', 'Makefile' } }) or start
 end
 
 function M.save_current_file()
@@ -283,7 +235,8 @@ function M.jump_to_compiler_location(reuse_source_window)
   end
 
   ::open_location::
-  local root = M.project_root()
+  local start = current_path()
+  local root = vim.fs.root(start, '.git') or root_for_path(start)
   local filename = path
   if not path:match('^/') then
     local cwd = terminal_cwd()
@@ -294,7 +247,7 @@ function M.jump_to_compiler_location(reuse_source_window)
     end
     if cwd then
       table.insert(candidates, cwd)
-      local project = vim.fs.root(cwd, '.git') or M.build_root(cwd)
+      local project = vim.fs.root(cwd, '.git') or root_for_path(cwd)
       if project then table.insert(candidates, project) end
     end
     table.insert(candidates, root)
@@ -402,140 +355,6 @@ function M.jump_to_compiler_location(reuse_source_window)
   navigation.record_terminal_jump(terminal_origin)
 end
 
-local function run_command(command, root, label)
-  if build_job then
-    vim.notify('Command already running; :BuildStop cancels it', vim.log.levels.WARN)
-    return
-  end
-  if not M.save_all() then return false end
-  local efm = '%f:%l:%c: %m,%f:%l: %m,' .. vim.o.errorformat
-  vim.notify(label .. ': ' .. command)
-  local job = { cancelled = false }
-  local started, process = pcall(vim.system, { '/bin/sh', '-c', build_supervisor, 'nvim-build', vim.o.shell, '-c', command },
-      { cwd = root, text = true, detach = true }, function(result)
-    vim.schedule(function()
-      if build_job == job then build_job = nil end
-      if job.cancelled then
-        vim.notify(label .. ' cancelled', vim.log.levels.INFO)
-        return
-      end
-      local succeeded = result.code == 0 and (result.signal or 0) == 0
-      local stdout, stderr = result.stdout or '', result.stderr or ''
-      local output = stdout .. (stdout ~= '' and stderr ~= '' and not stdout:match('\n$') and '\n' or '') .. stderr
-      if not succeeded and output == '' then
-        local reason = (result.signal or 0) ~= 0 and ('signal ' .. result.signal)
-          or ('status ' .. tostring(result.code or 'unknown'))
-        output = label .. ' ended with ' .. reason .. ' and produced no output'
-      end
-      local cwd = vim.fn.getcwd()
-      vim.fn.chdir(root)
-      local parsed_ok, parsed_err = pcall(vim.fn.setqflist, {}, ' ', {
-        title = command, lines = output == '' and {} or vim.split(output, '\n', { trimempty = true }), efm = efm,
-        context = { cwd = root, exit_code = result.code },
-      })
-      vim.fn.chdir(cwd)
-      if not parsed_ok then vim.notify(tostring(parsed_err), vim.log.levels.ERROR); return end
-      if not succeeded or #vim.tbl_filter(function(item) return item.valid == 1 end, vim.fn.getqflist()) > 0 then
-        vim.cmd.copen()
-      else
-        vim.cmd.cclose()
-      end
-      vim.notify(succeeded and (label .. ' succeeded') or (label .. ' failed; see quickfix'),
-        succeeded and vim.log.levels.INFO or vim.log.levels.WARN)
-    end)
-  end)
-  if not started then
-    vim.notify('Could not start ' .. label:lower() .. ': ' .. tostring(process), vim.log.levels.ERROR)
-    return false
-  end
-  job.process = process
-  build_job = job
-  return true
-end
-
-function M.build(command)
-  local root = M.build_root()
-  if not command or command == '' then
-    command = last_commands[root]
-    if not command then
-      if vim.fn.filereadable(root .. '/Cargo.toml') == 1 then
-        command = 'cargo build --message-format=short'
-      elseif vim.fn.filereadable(root .. '/build/CMakeCache.txt') == 1 then
-        command = 'cmake --build build'
-      elseif vim.fn.filereadable(root .. '/Makefile') == 1 then
-        command = 'make'
-      else
-        vim.ui.input({ prompt = 'Build command: ' }, function(input)
-          if input and input ~= '' then M.build(input) end
-        end)
-        return
-      end
-    end
-  end
-  if run_command(command, root, 'Build') then last_commands[root] = command end
-end
-
-function M.test(path)
-  local root = M.project_root()
-  if not path or path == '' then path = vim.api.nvim_buf_get_name(0) end
-  if path == '' then vim.notify('Choose a lit test with :Test path', vim.log.levels.WARN); return end
-  local target = path:match('^/') and path or vim.fs.joinpath(root, path)
-  if vim.fn.filereadable(target) == 0 and vim.fn.isdirectory(target) == 0 then
-    vim.notify('Test path not found: ' .. target, vim.log.levels.ERROR)
-    return
-  end
-  local lit = vim.fs.joinpath(root, 'build/bin/llvm-lit')
-  if vim.fn.executable(lit) ~= 1 then lit = vim.fn.exepath('llvm-lit') end
-  if lit == '' then vim.notify('llvm-lit is not available in build/bin or PATH', vim.log.levels.ERROR); return end
-  local command = vim.fn.shellescape(lit) .. ' ' .. vim.fn.shellescape(target)
-  if run_command(command, root, 'Test') then last_tests[root] = command end
-end
-
-function M.repeat_test()
-  local root = M.project_root()
-  local command = last_tests[root]
-  if not command then vim.notify('No test to repeat for this project', vim.log.levels.WARN); return end
-  run_command(command, root, 'Test')
-end
-
-function M.setup_debugger()
-  local dap = require('dap')
-  dap.adapters.lldb = function(callback)
-    local command = vim.fn.exepath('lldb-dap')
-    if command == '' then
-      vim.notify('lldb-dap is not on PATH. Install the system LLDB package.', vim.log.levels.ERROR)
-      return
-    end
-    callback({ type = 'executable', command = command })
-  end
-  dap.adapters.rust_gdb = function(callback)
-    local command = vim.fn.exepath('rust-gdb')
-    if command == '' then
-      vim.notify('rust-gdb is not on PATH. Install the Rust toolchain and GDB.', vim.log.levels.ERROR)
-      return
-    end
-    callback({ type = 'executable', command = command, args = { '--interpreter=dap' } })
-  end
-  local function launch_config(ft, adapter, name)
-    return {
-      name = name, type = adapter, request = 'launch',
-      program = function()
-        local root = M.build_root()
-        local prefix = ft == 'rust' and '/target/debug/' or '/build/'
-        local path = vim.fn.input('Executable: ', root .. prefix, 'file')
-        if path == '' then return dap.ABORT end
-        return vim.fn.fnamemodify(path, ':p')
-      end,
-      cwd = M.build_root, stopOnEntry = false,
-    }
-  end
-  dap.configurations.rust = { launch_config('rust', 'rust_gdb', 'Launch executable (rust-gdb)') }
-  for _, ft in ipairs({ 'c', 'cpp', 'asm', 'nasm' }) do
-    dap.configurations[ft] = { launch_config(ft, 'lldb', 'Launch executable (system LLDB)') }
-  end
-  -- External tools are managed outside Neovim; loading DAP never downloads them.
-end
-
 function M.setup()
   vim.opt.autoread = true
   local group = vim.api.nvim_create_augroup('UserExternalReload', { clear = true })
@@ -583,54 +402,9 @@ function M.setup()
   vim.api.nvim_create_autocmd({ 'FocusGained', 'TermClose' }, {
     group = group, callback = function() vim.cmd('checktime') end,
   })
-  vim.api.nvim_create_autocmd('VimLeavePre', { group = group, callback = function()
-    stop_build(true)
-  end })
-  vim.api.nvim_create_user_command('Build', function(opts) M.build(opts.args) end, { nargs = '*', force = true })
-  vim.api.nvim_create_user_command('BuildStop', function() stop_build(false) end, { force = true })
-  vim.api.nvim_create_user_command('Test', function(opts) M.test(opts.args) end,
-    { nargs = '?', complete = 'file', force = true })
-  vim.api.nvim_create_user_command('TestRepeat', M.repeat_test, { force = true })
   local map = vim.keymap.set
-  map('n', '<leader>gg', '<cmd>Git<cr>', { desc = 'Git status' })
-  map('n', '<leader>gb', '<cmd>Telescope git_branches<cr>', { desc = 'Git branches' })
-  map('n', '<leader>gl', '<cmd>Telescope git_commits<cr>', { desc = 'Git commit log' })
-  map('n', '<leader>gc', '<cmd>Git commit<cr>', { desc = 'Git commit' })
-  map('n', '<leader>gf', '<cmd>Git blame<cr>', { desc = 'Blame current file' })
-  map('n', '<leader>gu', function() require('gitsigns').toggle_signs() end, { desc = 'Toggle Git signs' })
-  map('n', '<leader>gi', function() require('gitsigns').toggle_current_line_blame() end,
-    { desc = 'Toggle inline Git blame' })
-  map('n', ']h', function() require('gitsigns').nav_hunk('next') end, { desc = 'Next Git hunk' })
-  map('n', '[h', function() require('gitsigns').nav_hunk('prev') end, { desc = 'Previous Git hunk' })
-  map('n', '<leader>gs', function() require('gitsigns').stage_hunk() end, { desc = 'Stage hunk' })
-  map('n', '<leader>gp', function() require('gitsigns').preview_hunk() end, { desc = 'Preview hunk' })
-  map('n', '<leader>gh', function() require('gitsigns').blame_line({ full = true }) end, { desc = 'Blame line' })
-  map('n', '<leader>gd', function() require('gitsigns').diffthis() end, { desc = 'Diff file against Git index' })
-  map('n', '<leader>bb', function() M.build() end, { desc = 'Build / repeat build' })
-  map('n', '<leader>bc', function()
-    vim.ui.input({ prompt = 'Build command: ' }, function(input) if input and input ~= '' then M.build(input) end end)
-  end, { desc = 'Set and run build command' })
-  map('n', '<leader>bs', '<cmd>BuildStop<cr>', { desc = 'Stop build' })
-  map('n', '<leader>bo', '<cmd>copen<cr>', { desc = 'Open build quickfix' })
-  map('n', '<leader>tt', function() M.test() end, { desc = 'Run current lit test' })
-  map('n', '<leader>tr', M.repeat_test, { desc = 'Repeat last lit test' })
   map('n', ']q', '<cmd>cnext<cr>', { desc = 'Next quickfix error' })
   map('n', '[q', '<cmd>cprevious<cr>', { desc = 'Previous quickfix error' })
-  local function debug_key(key, method, description)
-    map('n', key, function() require('dap')[method]() end, { desc = description })
-  end
-  debug_key('<leader>db', 'toggle_breakpoint', 'Toggle breakpoint')
-  debug_key('<leader>dc', 'continue', 'Debug start / continue')
-  debug_key('<leader>dt', 'terminate', 'Terminate debugger')
-  debug_key('<leader>dn', 'step_over', 'Debug step over')
-  debug_key('<leader>di', 'step_into', 'Debug step into')
-  debug_key('<leader>do', 'step_out', 'Debug step out')
-  map('n', '<leader>dr', function() require('dap').repl.toggle() end, { desc = 'Debug console' })
-  map('n', '<leader>dv', function()
-    local widgets = require('dap.ui.widgets')
-    widgets.centered_float(widgets.scopes)
-  end, { desc = 'Debug variables / scopes' })
-  map('n', '<leader>dh', function() require('dap.ui.widgets').hover() end, { desc = 'Debug value under cursor' })
 end
 
 return M

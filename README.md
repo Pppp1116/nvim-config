@@ -30,7 +30,6 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
-| Space br / tt (Rust) | Rust run targets / tests |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
 | Space cv (LLVM IR) | Validate current buffer with `llvm-as` |
@@ -61,20 +60,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+D at an empty shell prompt | Exit the shell |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
-| Space gg / gb / gl / gc | Git status / branches / commit log / commit |
-| Space gf | Full-file Git blame view (close with `q`) |
-| Space gu | Toggle Gitsigns |
-| Space gi | Toggle concise inline Git blame for the current line (off by default) |
-| ]h / [h | Next / previous Git hunk |
-| Space gs / gp / gh | Stage hunk / preview hunk / blame current line |
-| Space gd | Diff the current file against the Git index with Gitsigns |
-| Space bb / bc / bs | Build or repeat / set build command / stop build |
-| Space tt / tr | Run current LLVM lit test / repeat last lit test; in Rust files, Space tt opens testables |
-| Space bo, ]q / [q | Open quickfix, next / previous build error |
+| ]q / [q | Next / previous quickfix item |
 | gd in quickfix or terminal Normal mode | Open the source line from compiler output |
-| Space db / dc / dt | Breakpoint / debug continue / terminate |
-| Space dn / di / do | Debug step over / into / out |
-| Space dr / dv / dh | Debug console / variables / value under cursor |
 
 ## Navigation and structural editing
 
@@ -94,8 +81,6 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | ]T / [T | Next / previous type declaration end |
 | ]r / [r | Next / previous return statement start |
 | ]R / [R | Next / previous return statement end |
-| ]s / [s | Next / previous statement start |
-| ]S / [S | Next / previous statement end |
 | ]e / [e | Next / previous spelling issue, including rare or regional words |
 | ]E / [E | Next / previous misspelling |
 | aa / ia | Around / inside a parameter or argument. Try `daa` to delete, `cia` to change its contents, or `vaa` to select. |
@@ -139,23 +124,8 @@ underline, and splits use brighter separators.
 Errors use inline messages and gutter signs, without an underline. Other diagnostic
 underlines remain enabled.
 
-## Build and test
+## Terminal and diagnostic navigation
 
-Builds save modified named files, run asynchronously from the build root, and fill
-quickfix with compiler output. Defaults are `cargo build --message-format=short`,
-`cmake --build build` (when configured), or `make`. Use `:Build your command` or
-Space bc to override. Space bb repeats that build root's last command for this session.
-The Git root is used as the project root. A build file or configured `build/` at
-that root takes precedence over nested build files. LLVM's `llvm/CMakeLists.txt`
-also selects the repository root. Otherwise, the nearest build file sets the build root.
-
-`:Test path/to/test.ll` runs a specific LLVM lit test. `:TestRepeat` repeats the
-last lit command for the project. Space tt tests the current file; Space tr repeats
-the last lit test. Lit runs from the Git root using `build/bin/llvm-lit` or
-`llvm-lit` on PATH. Build and test commands share quickfix and `:BuildStop`.
-
-Successful builds clear old errors. Custom commands must emit compiler-style
-`file:line:column: message` output or another format supported by `errorformat`.
 Press `gd` on an HTTP or HTTPS link to open it in your default browser. In a
 Neovim terminal buffer, press `jk` to enter Normal mode first. In quickfix and
 terminal output, `gd` also jumps from compiler diagnostics to their source
@@ -226,13 +196,10 @@ punctuation, blue functions, and neutral variables. Space uh toggles the hints f
 current buffer. Parameter-name hints stay before the Insert-mode cursor; type
 hints keep their native placement. If Neovim changes its internal renderer,
 the cursor adjustment falls back to the native behavior with a warning.
-The global status bar shows the short mode, Git branch, filename with modified or
-readonly marker, Git added/changed/deleted counts, diagnostic errors and warnings,
-file type, line and column, and file percentage. Git counts appear at widths of at
-least 100 columns; branch and file type appear at 80 columns. Diagnostic counts
-include language server diagnostics and LLVM IR checks from `llvm-as`.
-Inline blame, when toggled on, appears after a short pause as author, relative
-date and commit summary at the end of the current line.
+The global status bar shows the short mode, filename with modified or readonly
+marker, diagnostic errors and warnings, file type, line and column, and file
+percentage. Diagnostic counts include language server diagnostics and LLVM IR
+checks from `llvm-as`.
 Ctrl+S and `:w` save the current buffer. In Oil, `jk`, Ctrl+S, and `:w`
 open a confirmation for pending filesystem edits. Space w saves modified named
 files and leaves pending Oil changes for review in Oil. Space cf waits up to one second per
@@ -246,7 +213,7 @@ Inline diagnostics stay visible and refresh while you type;
 Rust Analyzer is selected by rustup from each Rust file's project toolchain,
 even when Neovim was started outside the project. rustfmt and Clippy also use rustup.
 Rustaceanvim manages the single Rust language server, with `cargo check` on save,
-build scripts, procedural macros, auto-import/snippet completion, run/test targets,
+build scripts, procedural macros, auto-import/snippet completion,
 macro expansion and error explanations. Rust-src is installed for standard-library
 navigation. Cargo uses normal default features rather than forcing all features.
 Per-project `rust-analyzer.json` settings can override the defaults. For example:
@@ -278,10 +245,27 @@ applies. Install `asm-lsp`
 with `cargo install asm-lsp` for assembly completion and navigation. Run
 `:TSUpdate` to refresh installed parsers after a plugin update.
 
-## Setup and debugging
+Bash, Fish, JSON/JSONC, TOML and YAML use native LSP configuration through
+nvim-lspconfig and the same Blink completion, diagnostics and navigation as other
+languages. Install these external servers on PATH (no automatic downloads):
+
+| Language | Executable |
+| --- | --- |
+| Bash | `bash-language-server` |
+| Fish | `fish-lsp` |
+| JSON/JSONC | `vscode-json-language-server` |
+| TOML | `taplo` (with LSP support) |
+| YAML | `yaml-language-server` |
+
+With Node/npm installed, `npm install -g bash-language-server fish-lsp vscode-langservers-extracted yaml-language-server`.
+For TOML, install the Taplo CLI with LSP support (for example
+`cargo install --locked --features lsp taplo-cli`).
+Tree-sitter highlighting falls back to native syntax if a parser is missing.
+
+## Setup
 
 Missing declared plugins are installed automatically on first launch using
-`lazy-lock.json`. Run `:TSInstall rust c cpp lua python asm nasm llvm` to install
+`lazy-lock.json`. Run `:TSInstall rust c cpp lua python asm nasm llvm bash fish json toml yaml` to install
 parsers and queries. Reopen
 source buffers to activate syntax features. Enter, `o`, and `O` use Tree-sitter
 indentation when the language has an indentation query, including Rust, C, C++,
@@ -289,13 +273,6 @@ Lua, and Python. Other files use Neovim's filetype indentation. Offline launches
 work once the plugins are installed. `lazy-lock.json` records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers. `:LspLog` opens the
 LSP error log.
-
-Debugging uses nvim-dap with `rust-gdb` for Rust and the system `lldb-dap` for
-C, C++, and assembly. Keep `rust-gdb` and GDB on PATH for Rust; install the `lldb`
-package on Fedora and keep `lldb-dap` on PATH for the other languages. Loading the
-debugger does not trigger downloads. Build with debug symbols (Cargo's default
-debug build or CMake Debug), set a breakpoint with Space db, then press Space dc
-and select the executable path.
 
 For CMake projects, configure with `cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`.
 clangd recognizes `compile_commands.json` in `build/`; for other build directories,

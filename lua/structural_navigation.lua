@@ -111,9 +111,6 @@ function M.setup_motions()
     vim.keymap.set(modes, prefix .. 'e', prefix .. 's', { desc = 'Go to ' .. direction .. ' spelling issue' })
     vim.keymap.set(modes, prefix .. 'E', prefix .. 'S', { desc = 'Go to ' .. direction .. ' misspelling' })
   end
-  ts.query.add_predicate('is-code?', function(match, _, _, predicate)
-    return not match[predicate[2]][1]:extra()
-  end)
   ts.query.add_predicate('is-rust-parameter-item?', function(match, _, _, predicate)
     return not is_attribute(match[predicate[2]][1])
   end)
@@ -124,7 +121,6 @@ function M.setup_motions()
     { 'a', 'parameter or argument', { 'parameter.inner' }, { rust = { rust_parameter:sub(2) } } },
     { 't', 'type declaration', { 'class.outer', 'type.outer' }, { rust = { 'type.outer' } } },
     { 'r', 'return statement', { 'return.outer' } },
-    { 's', 'statement', { 'navigation_statement.outer' }, { lua = { 'statement.outer' } } },
   }
   vim.api.nvim_create_autocmd('FileType', {
     pattern = { 'c', 'cpp', 'lua', 'python', 'rust' },

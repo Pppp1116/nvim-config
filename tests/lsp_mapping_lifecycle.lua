@@ -27,13 +27,13 @@ local ok, err = xpcall(function()
   local prior = function() end
   vim.keymap.set('n', 'K', prior, { buffer = true, silent = true, desc = 'Previous local lookup' })
   local rust = start('rust-analyzer')
-  assert(mapping('gd').buffer == 1 and mapping('<leader>br').buffer == 1, 'LSP bindings missing')
+  assert(mapping('gd').buffer == 1 and mapping('<leader>rm').buffer == 1, 'LSP bindings missing')
   local other = start('fixture-other')
-  assert(mapping('gd').buffer == 1 and mapping('<leader>br').buffer == 1)
+  assert(mapping('gd').buffer == 1 and mapping('<leader>rm').buffer == 1)
 
   stop(rust)
   assert(mapping('gd').buffer == 1, 'detaching one client removed shared mappings')
-  assert(mapping('<leader>br').buffer ~= 1 and mapping('<leader>tt').buffer ~= 1,
+  assert(mapping('<leader>rm').buffer ~= 1 and mapping('<leader>xe').buffer ~= 1,
     'Rust-only mapping survived Rust client detach')
   assert(mapping('<leader>ra').buffer == 1 and mapping('<leader>ra').desc == 'Code action',
     'remaining client lost its generic code action')
@@ -46,9 +46,9 @@ local ok, err = xpcall(function()
   assert(mapping('K').callback == prior and mapping('K').desc == 'Previous local lookup', 'prior local K not restored')
   assert(mapping('grt').callback == custom, 'later buffer-local mapping was removed')
   local restarted = start('rust-analyzer')
-  assert(mapping('<leader>br').buffer == 1)
+  assert(mapping('<leader>rm').buffer == 1)
   stop(restarted)
-  assert(mapping('gd').buffer == 0 and mapping('<leader>br').buffer ~= 1)
+  assert(mapping('gd').buffer == 0 and mapping('<leader>rm').buffer ~= 1)
   assert(mapping('grt').callback == custom, 'reattach lost existing local mapping')
 end, debug.traceback)
 for _,id in ipairs(clients) do local client = vim.lsp.get_client_by_id(id); if client then client:stop(true) end end

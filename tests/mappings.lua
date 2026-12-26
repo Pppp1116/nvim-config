@@ -11,12 +11,7 @@ end
 
 local global = {
   cf = 'Format and save file', xd = 'Show diagnostic', xq = 'List diagnostics',
-  xt = 'Toggle all diagnostics', gf = 'Blame current file',
-  gh = 'Blame line', gs = 'Stage hunk', gp = 'Preview hunk',
-  gd = 'Diff file against Git index', gu = 'Toggle Git signs',
-  gi = 'Toggle inline Git blame', dn = 'Debug step over',
-  di = 'Debug step into', ['do'] = 'Debug step out',
-  tt = 'Run current lit test',
+  xt = 'Toggle all diagnostics',
   v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
   o = 'Go back to previous file or definition origin', i = 'Go forward in file and definition history',
 }
@@ -26,7 +21,9 @@ for key, description in pairs(global) do
 end
 
 local obsolete = { 'fS', 'ca', 'f', 'gB', 'hb', 'hs', 'hp', 'hd', 'ug', 'ub',
-  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr', 'O', 'I' }
+  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr', 'O', 'I',
+  'gg', 'gb', 'gl', 'gc', 'gf', 'gu', 'gi', 'gs', 'gp', 'gh', 'gd',
+  'bb', 'bc', 'bs', 'bo', 'br', 'tt', 'tr', 'db', 'dc', 'dt', 'dn', 'di', 'do', 'dr', 'dv', 'dh' }
 for _, key in ipairs(obsolete) do
   check(not mapping(key), 'obsolete or reserved global mapping: Space ' .. key)
 end
@@ -64,12 +61,12 @@ check(not api.nvim_win_is_valid(upper_right) and api.nvim_win_is_valid(lower_rig
 vim.cmd.only()
 
 local groups = {
-  f = 'Find', r = 'Refactor', c = 'Code', g = 'Git', x = 'Diagnostics',
-  b = 'Build and run', t = 'Tests', d = 'Debugger', u = 'Settings',
+  f = 'Find', r = 'Refactor', c = 'Code', x = 'Diagnostics', u = 'Settings',
 }
 local spec = require('which-key.config').options.spec
 for _, item in ipairs(spec) do
   local key = item[1]:match('^<leader>(.)$')
+  check(not vim.tbl_contains({ 'b', 'd', 'g', 't' }, key), 'removed Which-key group remains')
   if key and groups[key] then
     check(item.group == groups[key], 'wrong Which-key group for Space ' .. key)
     groups[key] = nil
@@ -99,8 +96,7 @@ for key, description in pairs({ fs = 'Find document symbols', fw = 'Find workspa
 end
 
 local rust = attach_client('rust-analyzer')
-for key, description in pairs({ br = 'Rust run targets', tt = 'Rust tests',
-  rm = 'Expand Rust macro', xe = 'Explain Rust error', ra = 'Rust code actions' }) do
+for key, description in pairs({ rm = 'Expand Rust macro', xe = 'Explain Rust error', ra = 'Rust code actions' }) do
   check(mapping(key, rust) and mapping(key, rust).desc == description,
     'missing Rust mapping: Space ' .. key)
 end
@@ -147,4 +143,10 @@ for _, buf in ipairs({ generic, rust, clang, llvm }) do
   end
 end
 
+for _, command in ipairs({ 'Build', 'BuildStop', 'Test', 'TestRepeat', 'Git', 'Gitsigns' }) do
+  check(vim.fn.exists(':' .. command) == 0, 'removed command remains: ' .. command)
+end
+for _, plugin in ipairs({ 'gitsigns.nvim', 'vim-fugitive', 'nvim-dap' }) do
+  check(not require('lazy.core.config').plugins[plugin], 'removed plugin remains: ' .. plugin)
+end
 print('leader mappings passed')

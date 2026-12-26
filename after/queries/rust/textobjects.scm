@@ -20,8 +20,5 @@
   (impl_item)
 ] @type.outer
 
-((block (_) @navigation_statement.outer)
-  (#is-code? @navigation_statement.outer))
-
 (compound_assignment_expr
   right: (_) @assignment.rhs) @assignment.outer
