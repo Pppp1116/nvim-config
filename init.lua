@@ -144,6 +144,10 @@ require('lazy').setup({
   {
     'folke/which-key.nvim',
     opts = {
+      -- MiniSurround uses s as a no-op prefix. Auto triggers exclude single
+      -- letter prefixes, so a pause after s would otherwise drop the prefix
+      -- at timeoutlen and let a enter Insert mode instead of surrounding.
+      triggers = { { '<auto>', mode = 'nxso' }, { 's', mode = { 'n', 'x' } } },
       win = { no_overlap = false }, -- Prevent cursor position from shrinking the popup.
       filter = require('which_key_menu').filter,
       sort = { require('which_key_menu').priority, 'local', 'order', 'group', 'alphanum', 'mod' },
