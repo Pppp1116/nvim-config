@@ -271,6 +271,10 @@ require('lazy').setup({
   {
     'stevearc/oil.nvim',
     dependencies = { { 'nvim-mini/mini.icons', opts = {} } },
+    config = function(_, opts)
+      require('oil').setup(opts)
+      require('oil_swap').setup()
+    end,
     opts = {
       default_file_explorer = true,
       -- File-extension and named-directory icons; Kitty bundles the symbol font.
