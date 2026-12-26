@@ -1,6 +1,7 @@
 local M = {}
 
 local paths = {}
+local context_clients = {}
 local winbar = "%!v:lua.require'ui'.winbar()"
 local oil_groups = {
   'OilDir', 'OilDirIcon', 'OilFile', 'OilHidden', 'OilDirHidden', 'OilFileHidden',
@@ -30,15 +31,20 @@ local function source_buffer(win)
   return buf, name
 end
 
-local function display_path(buf, name)
+local function display_path(win, buf, name)
   local cached = paths[buf]
-  if cached and cached.name == name then return cached.path end
-  -- Resolve once per buffer name, never while measuring or drawing the winbar.
-  local root = vim.fs.root(name, '.git')
-  local base = root or vim.fn.getcwd()
-  local relative = vim.fs.relpath(base, name)
+  if cached and cached.name == name and cached.root then return cached.path end
+  local tabnr, winnr = unpack(vim.fn.win_id2tabwin(win))
+  local cwd = vim.fn.getcwd(winnr, tabnr)
+  if cached and cached.name == name and cached.cwd == cwd then return cached.path end
+  -- Cache the Git-root lookup even when no root exists, while allowing each
+  -- split's local directory to determine the non-Git relative path.
+  local root
+  if cached and cached.name == name then root = cached.root end
+  if root == nil then root = vim.fs.root(name, '.git') or false end
+  local relative = vim.fs.relpath(root or cwd, name)
   local path = relative or vim.fn.fnamemodify(name, ':t')
-  paths[buf] = { name = name, path = path }
+  paths[buf] = { name = name, path = path, cwd = cwd, root = root }
   return path
 end
 
@@ -62,10 +68,29 @@ local function shorten_right(value, limit)
   return value .. '…'
 end
 
+function M.attach_context(client, buf)
+  local navic = require('nvim-navic')
+  local previous = context_clients[buf]
+  -- Navic's public is_available reports its old attachment even after the
+  -- server stops. Reattach on a new instance of the same symbol provider.
+  if not navic.is_available(buf) or (previous and previous.name == client.name
+      and (previous.id ~= client.id or not previous.active)) then
+    navic.attach(client, buf)
+    context_clients[buf] = { id = client.id, name = client.name, active = true }
+  end
+end
+
+function M.detach_context(buf, client_id)
+  local previous = context_clients[buf]
+  if previous and previous.id == client_id then previous.active = false end
+end
+
 local function context_for(win, buf)
   -- Navic exposes one context per buffer. An inactive split can show a different
   -- cursor in that buffer, so show its path until the window becomes active.
   if win ~= vim.api.nvim_get_current_win() then return '' end
+  local client = context_clients[buf]
+  if client and not client.active then return '' end
   local navic = require('nvim-navic')
   if not navic.is_available(buf) then return '' end
   local names = {}
@@ -127,7 +152,7 @@ function M.winbar()
   end
   local buf, name = source_buffer(win)
   if not buf then return '' end
-  local path = display_path(buf, name)
+  local path = display_path(win, buf, name)
   local width = vim.api.nvim_win_get_width(win) - 2
   if width <= 0 then return '' end
   local context = context_for(win, buf)
@@ -250,6 +275,9 @@ function M.setup()
   })
   vim.api.nvim_create_autocmd('BufDelete', {
     group = group, callback = function(event) paths[event.buf] = nil end,
+  })
+  vim.api.nvim_create_autocmd('BufWipeout', {
+    group = group, callback = function(event) context_clients[event.buf] = nil end,
   })
   vim.api.nvim_create_autocmd('DirChanged', {
     group = group, callback = function() paths = {} end,

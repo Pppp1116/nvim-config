@@ -640,20 +640,21 @@ require('mark_signs').setup()
 require('ui').setup()
 
 -- Install buffer-local mappings and enable features the client supports.
+local lsp_keymaps = require('lsp_keymaps')
+local lsp_group = vim.api.nvim_create_augroup('UserLsp', { clear = true })
 vim.api.nvim_create_autocmd('LspAttach', {
-  group = vim.api.nvim_create_augroup('UserLsp', { clear = true }),
+  group = lsp_group,
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
     if client and client.server_capabilities.documentSymbolProvider
       and client:supports_method('textDocument/documentSymbol', event.buf) then
-      local navic = require('nvim-navic')
-      if not navic.is_available(event.buf) then navic.attach(client, event.buf) end
+      require('ui').attach_context(client, event.buf)
     end
     if client and client:supports_method('textDocument/inlayHint', event.buf) then
       vim.lsp.inlay_hint.enable(true, { bufnr = event.buf })
     end
-    local function bind(key, action, desc)
-      map('n', key, action, { buffer = event.buf, desc = desc })
+    local function bind(key, action, desc, owner, fallback)
+      lsp_keymaps.bind(event.buf, key, action, desc, owner, fallback)
     end
     bind('gd', function()
       if not browser_links.open_under_cursor() then navigation.definition() end
@@ -665,22 +666,35 @@ vim.api.nvim_create_autocmd('LspAttach', {
     bind('<leader>fw', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
     bind('K', function() vim.lsp.buf.hover({ focus = false }) end, 'Documentation')
     bind('<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
-    if not client or client.name ~= 'rust-analyzer' then
+    if (not client or client.name ~= 'rust-analyzer')
+      and #vim.lsp.get_clients({ bufnr = event.buf, name = 'rust-analyzer' }) == 0 then
       bind('<leader>ra', vim.lsp.buf.code_action, 'Code action')
     end
     bind('<leader>uh', function()
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }), { bufnr = event.buf })
     end, 'Toggle type hints')
     if client and client.name == 'rust-analyzer' then
-      bind('<leader>br', '<cmd>RustLsp runnables<cr>', 'Rust run targets')
-      bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests')
-      bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro')
-      bind('<leader>xe', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error')
-      bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions')
+      bind('<leader>br', '<cmd>RustLsp runnables<cr>', 'Rust run targets', 'rust-analyzer')
+      bind('<leader>tt', '<cmd>RustLsp testables<cr>', 'Rust tests', 'rust-analyzer')
+      bind('<leader>rm', '<cmd>RustLsp expandMacro<cr>', 'Expand Rust macro', 'rust-analyzer')
+      bind('<leader>xe', '<cmd>RustLsp explainError current<cr>', 'Explain Rust error', 'rust-analyzer')
+      bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions', 'rust-analyzer',
+        { vim.lsp.buf.code_action, 'Code action' })
     elseif client and client.name == 'clangd' then
-      bind('<leader>ch', '<cmd>LspClangdSwitchSourceHeader<cr>', 'Switch C/C++ source and header')
+      bind('<leader>ch', '<cmd>LspClangdSwitchSourceHeader<cr>', 'Switch C/C++ source and header', 'clangd')
     end
   end,
+})
+vim.api.nvim_create_autocmd('LspDetach', {
+  group = lsp_group,
+  callback = function(event)
+    require('ui').detach_context(event.buf, event.data.client_id)
+    lsp_keymaps.detach(event.buf, event.data.client_id)
+  end,
+})
+vim.api.nvim_create_autocmd('BufWipeout', {
+  group = lsp_group,
+  callback = function(event) lsp_keymaps.forget(event.buf) end,
 })
 
 -- Set up save, build, and debugger workflows.

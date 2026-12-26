@@ -30,5 +30,20 @@ vim.cmd.cd(vim.fn.fnameescape(root .. '/sub'))
 local updated_bar = require('ui').winbar()
 assert(updated_bar:find('file.txt', 1, true) and not updated_bar:find('sub/file.txt', 1, true),
   'winbar path stayed cached after changing directory')
+-- The same buffer can appear in windows with different local directories.
+vim.cmd.lcd(vim.fn.fnameescape(root))
+local root_window = vim.api.nvim_get_current_win()
+vim.cmd.split()
+vim.cmd.lcd(vim.fn.fnameescape(root .. '/sub'))
+local sub_window = vim.api.nvim_get_current_win()
+vim.g.statusline_winid = root_window
+assert(require('ui').winbar():find('sub/file.txt', 1, true), 'inactive split used current window cwd')
+vim.g.statusline_winid = sub_window
+local sub_bar = require('ui').winbar()
+assert(sub_bar:find('file.txt', 1, true) and not sub_bar:find('sub/file.txt', 1, true), 'split path cache shared the wrong cwd')
+vim.g.statusline_winid = root_window
+assert(require('ui').winbar():find('sub/file.txt', 1, true), 'second split overwrote first split path')
+vim.g.statusline_winid = nil
 vim.fs.root = original_root
+vim.fn.delete(root, 'rf')
 print('winbar public API passed')
