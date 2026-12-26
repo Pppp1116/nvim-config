@@ -13,17 +13,22 @@ local function current_list()
   return vim.fn.getqflist({ items = 1, context = 1 }), false
 end
 
+-- Keep the process-group leader alive during graceful cancellation. The leader
+-- escalates its own group after one second, so no delayed signal can hit a reused
+-- process-group ID after the build shell exits.
+local build_supervisor = [[
+trap 'trap "" TERM; sleep 1; kill -KILL -$$' TERM
+"$@" &
+wait "$!"
+]]
+
 local function stop_build(force)
   local job = build_job
   if not job or (job.cancelled and not force) then return end
   job.cancelled = true
-  -- Each build owns a process group, including compiler subprocesses.
+  -- The group may still contain children holding the output pipes even if
+  -- the immediate shell already exited.
   vim.uv.kill(-job.process.pid, force and 9 or 15)
-  if not force then
-    vim.defer_fn(function()
-      if build_job == job then vim.uv.kill(-job.process.pid, 9) end
-    end, 1000)
-  end
 end
 
 local function current_path()
@@ -406,7 +411,7 @@ local function run_command(command, root, label)
   local efm = '%f:%l:%c: %m,%f:%l: %m,' .. vim.o.errorformat
   vim.notify(label .. ': ' .. command)
   local job = { cancelled = false }
-  local started, process = pcall(vim.system, { vim.o.shell, '-c', command },
+  local started, process = pcall(vim.system, { '/bin/sh', '-c', build_supervisor, 'nvim-build', vim.o.shell, '-c', command },
       { cwd = root, text = true, detach = true }, function(result)
     vim.schedule(function()
       if build_job == job then build_job = nil end
