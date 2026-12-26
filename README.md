@@ -57,7 +57,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space q / = | Close the current window / equalize split sizes |
 | `:term` | Open the interactive Fish terminal |
 | `jk` or Ctrl+\ then Ctrl+N (terminal) | Enter Normal mode to navigate terminal output |
-| Ctrl+R then `"` (terminal) | Paste the unnamed register. Use a register name such as `a` to paste from it. |
+| Ctrl+\ then r then `"` (terminal) | Paste the unnamed register. Use a register name such as `a` to paste from it. |
 | Ctrl+D at an empty shell prompt | Exit the shell |
 | Ctrl+N (normal/visual) | Select word / add next occurrence for multicursor editing |
 | Ctrl+Up / Ctrl+Down | Add cursor above / below |
@@ -181,11 +181,11 @@ output in Normal mode. Ctrl+\ followed by Ctrl+N is the native fallback.
 Escape goes to the terminal program. Neovim's shell commands and the full
 `:terminal` command use POSIX sh.
 Ordinary yanks, deletes, and changes use Vim's internal registers.
-In Terminal mode, press Ctrl+R followed by a register name to paste it at the
+In Terminal mode, press Ctrl+\, then r, then a register name to paste it at the
 prompt. Use `"` for the unnamed register or `+` / `*` to explicitly paste from
 the system clipboard. Register paste joins multiple lines with spaces and
 omits trailing line breaks, so the shell waits for you to press Enter.
-Ctrl+R on its own reaches the terminal program after Neovim's mapping timeout.
+Ctrl+R and subsequent search characters reach the terminal without a register-mapping delay.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
@@ -280,13 +280,13 @@ with `cargo install asm-lsp` for assembly completion and navigation. Run
 
 ## Setup and debugging
 
-Run `:Lazy install` once to download declared plugins and
-`:TSInstall rust c cpp lua python asm nasm llvm` to install parsers and queries. Reopen
+Missing declared plugins are installed automatically on first launch using
+`lazy-lock.json`. Run `:TSInstall rust c cpp lua python asm nasm llvm` to install
+parsers and queries. Reopen
 source buffers to activate syntax features. Enter, `o`, and `O` use Tree-sitter
 indentation when the language has an indentation query, including Rust, C, C++,
-Lua, and Python. Other files use Neovim's filetype indentation. Missing plugins are not
-downloaded automatically at startup, so offline launches work. `lazy-lock.json`
-records installed plugin revisions. Use `:Lazy` to manage plugins and
+Lua, and Python. Other files use Neovim's filetype indentation. Offline launches
+work once the plugins are installed. `lazy-lock.json` records installed plugin revisions. Use `:Lazy` to manage plugins and
 `:checkhealth vim.lsp` to troubleshoot language servers. `:LspLog` opens the
 LSP error log.
 

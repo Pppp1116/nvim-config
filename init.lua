@@ -510,7 +510,7 @@ require('lazy').setup({
     end,
   },
 }, {
-  install = { missing = false },
+  install = { missing = true },
   checker = { enabled = false },
   change_detection = { notify = false },
 })
@@ -577,7 +577,7 @@ end, { expr = true, desc = 'Use the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
 map('t', 'jj', 'jj', { remap = false, desc = 'Send jj to terminal immediately' })
 for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-.*+:%#/_'):gmatch('.') do
-  map('t', '<C-r>' .. register, function()
+  map('t', '<C-\\>r' .. register, function()
     local text = vim.fn.getreg(register)
     -- Terminal programs can treat raw newlines as Enter if bracketed paste is off.
     text = text:gsub('[\r\n]+$', ''):gsub('\r\n', '\n'):gsub('[\r\n]', ' ')

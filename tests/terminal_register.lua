@@ -33,17 +33,18 @@ local function run()
   wait_for(function() return api.nvim_get_mode().mode == 't' end, 'did not enter Terminal mode')
 
   -- An app without bracketed paste must receive neither internal nor trailing newlines.
-  expect_input('<C-r>"', 'first line second line')
-  expect_input('<C-r>a', 'named register')
+  expect_input('<C-\\>r"', 'first line second line')
+  expect_input('<C-\\>ra', 'named register')
   assert(reads == 0 and vim.o.clipboard == '', 'internal register paste used the clipboard')
-  expect_input('<C-r>+', 'system clipboard')
+  expect_input('<C-\\>r+', 'system clipboard')
   assert(reads == 1, 'explicit clipboard paste did not use the clipboard provider')
+  expect_input('<C-r>a', '\18a')
   expect_input('<C-r>', '\18')
 
   -- An ordinary UI paste still uses the application's bracketed paste mode.
   local start, finish = '\27[200~', '\27[201~'
   api.nvim_chan_send(chan, '\27[?2004h')
-  expect_input('<C-r>a', start .. 'named register' .. finish)
+  expect_input('<C-\\>ra', start .. 'named register' .. finish)
   received = ''
   api.nvim_paste('line one\nline two', false, -1)
   assert(received == start .. 'line one\nline two' .. finish, 'ordinary terminal paste changed')
@@ -54,6 +55,10 @@ local function run()
   -- A lone j must still reach the terminal after its mapping timeout.
   expect_input('j', 'j')
   expect_input('jj', 'jj')
+  api.nvim_input('<C-\\><C-n>')
+  wait_for(function() return api.nvim_get_mode().mode == 'nt' end, 'native terminal escape failed')
+  vim.cmd.startinsert()
+  wait_for(function() return api.nvim_get_mode().mode == 't' end, 'did not re-enter Terminal mode')
   api.nvim_input('jk')
   wait_for(function() return api.nvim_get_mode().mode == 'nt' end, 'could not leave Terminal mode')
   assert(received == 'jj', 'jk sent characters to the terminal')
