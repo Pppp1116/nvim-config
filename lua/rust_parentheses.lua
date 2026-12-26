@@ -72,6 +72,15 @@ function M.complete(source, context, item, done, apply)
   local delimiter = context.line:find('[()%[%]{}]', col + 1)
   if delimiter then last.character = math.min(last.character, delimiter - 1) end
 
+  -- rust-analyzer uses a default value in cfg's final snippet tabstop.
+  -- Neovim does not select final tabstop text, so typing would leave the
+  -- literal "predicate" in the attribute. Keep the final cursor position,
+  -- but omit the non-semantic default in this one builtin attribute.
+  if item.filterText == 'cfg' and item.insertTextFormat == vim.lsp.protocol.InsertTextFormat.Snippet
+    and edit.newText == 'cfg(${0:predicate})' then
+    edit.newText = 'cfg($0)'
+  end
+
   -- Keep an existing argument list when the server also supplies a call snippet.
   if context.line:sub(last.character + 1):match('^%s*%(') then
     local name = item.filterText or item.label
