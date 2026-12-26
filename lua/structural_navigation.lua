@@ -11,6 +11,18 @@ local function sibling(node, direction)
   return next_node
 end
 
+-- An attribute preceding a list element belongs to that element, not a
+-- separate Rust parameter. Some parser versions wrap stacked attributes in
+-- an ERROR node, so recognize only error nodes made entirely of attributes.
+local function is_attribute(node)
+  if node:type() == 'attribute_item' then return true end
+  if node:type() ~= 'ERROR' or node:child_count() == 0 then return false end
+  for child in node:iter_children() do
+    if child:type() ~= 'attribute_item' then return false end
+  end
+  return true
+end
+
 local function rust_parameters(ai_type)
   local parser = ts.get_parser(0)
   if not parser then return {} end
@@ -25,7 +37,13 @@ local function rust_parameters(ai_type)
       local start_row, start_col, end_row, end_col = node:range()
       if ai_type == 'a' then
         local following = sibling(node, 'next_sibling')
-        local preceding = sibling(node, 'prev_sibling')
+        local preceding = node:prev_sibling()
+        -- Include attributes with 'aa', but preserve them with 'ia' so that
+        -- changing the parameter's contents does not change its conditions.
+        while preceding and (is_attribute(preceding) or preceding:extra()) do
+          if is_attribute(preceding) then start_row, start_col = preceding:start() end
+          preceding = preceding:prev_sibling()
+        end
         if following and following:type() == ',' then
           end_row, end_col = following:end_()
           local next_item = following:next_sibling()
@@ -95,6 +113,9 @@ function M.setup_motions()
   end
   ts.query.add_predicate('is-code?', function(match, _, _, predicate)
     return not match[predicate[2]][1]:extra()
+  end)
+  ts.query.add_predicate('is-rust-parameter-item?', function(match, _, _, predicate)
+    return not is_attribute(match[predicate[2]][1])
   end)
   local objects = {
     { 'f', 'function', { 'function.outer' } },

@@ -71,6 +71,20 @@ local ok, err = xpcall(function()
   keys('d]s')
   lines(source)
   eq('n', api.nvim_get_mode().mode)
+
+  -- Shared structural mappings must also work in supported non-Rust buffers.
+  vim.lsp.enable({ 'clangd', 'basedpyright', 'ruff', 'lua_ls' }, false)
+  for _, case in ipairs({
+    { 'c', { 'void first(void) {}', '', 'void second(void) {}' }, { 'void second(void) {}' } },
+    { 'cpp', { 'void first() {}', '', 'void second() {}' }, { 'void second() {}' } },
+    { 'lua', { 'function first() end', '', 'function second() end' }, { 'function second() end' } },
+    { 'python', { 'def first():', '    pass', '', 'def second():', '    pass' }, { 'def second():', '    pass' } },
+  }) do
+    vim.bo.filetype = case[1]
+    set(case[2], 1, 0)
+    keys('d]f')
+    lines(case[3])
+  end
 end, debug.traceback)
 if not ok then api.nvim_err_writeln(err); vim.cmd.cquit() end
 print('Structural start operators preserve the next item and repeat correctly')

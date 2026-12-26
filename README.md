@@ -126,7 +126,8 @@ include search. Use `:tnext` / `:tprevious` and `:tfirst` / `:tlast` for tag lis
 navigation. `:normal! ]r` or `:normal! [r` still jumps to a rare word.
 Rust argument objects cover entire parameters
 and call arguments, including nested generic types. The around object includes
-the following comma when present, or the preceding comma for the last item.
+the element’s attributes and the following comma when present, or the preceding
+comma for the last item. Inner changes preserve attributes.
 `an` and `in` use mini.ai's next-object behavior. Use `Space J` for incremental
 syntax selection. See `:help MiniAi-builtin-textobjects` for the other default objects.
 Flash highlights matches for `f`, `F`, `t`, and `T` on the current line.

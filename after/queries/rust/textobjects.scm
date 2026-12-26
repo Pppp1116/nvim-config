@@ -8,7 +8,8 @@
   (type_parameters (_) @rust_parameter.inner)
   (arguments (_) @rust_parameter.inner)
 ]
-  (#not-lua-match? @rust_parameter.inner "^/[/*]"))
+  (#not-lua-match? @rust_parameter.inner "^/[/*]")
+  (#is-rust-parameter-item? @rust_parameter.inner))
 
 [
   (type_item)
