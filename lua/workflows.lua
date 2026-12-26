@@ -207,8 +207,15 @@ function M.jump_to_compiler_location(reuse_source_window)
   local terminal_origin = navigation.terminal_origin()
   local row = vim.fn.line('.')
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-  local path, line, column = source_location(lines[row] or '')
   local list, is_loclist = current_list()
+  local function diagnostic_line(index)
+    local item = list and list.items[index]
+    -- Unparsed quickfix entries have a display-only '||' prefix. Read their
+    -- original diagnostic text instead of treating that prefix as a path.
+    if item and item.valid ~= 1 then return item.text or '' end
+    return lines[index] or ''
+  end
+  local path, line, column = source_location(diagnostic_line(row))
   local target_buf, lsp_byte_column
   local function loaded_source(buf)
     return buf and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf)
@@ -229,7 +236,7 @@ function M.jump_to_compiler_location(reuse_source_window)
             and vim.startswith(context.method, 'textDocument/')
           return true
         end
-        local parsed_path, parsed_line, parsed_column = source_location(lines[index] or '')
+        local parsed_path, parsed_line, parsed_column = source_location(diagnostic_line(index))
         if parsed_path then
           path, line, column = parsed_path, parsed_line, parsed_column
           return true
@@ -237,30 +244,30 @@ function M.jump_to_compiler_location(reuse_source_window)
       end
     end
     if select_item(row) then goto open_location end
-    if not diagnostic_heading(lines[row] or '') then
+    if not diagnostic_heading(diagnostic_line(row)) then
       for index = row - 1, math.max(1, row - 12), -1 do
-        if diagnostic_heading(lines[index]) then break end
+        if diagnostic_heading(diagnostic_line(index)) then break end
         if select_item(index) then goto open_location end
       end
     end
     for index = row + 1, math.min(#items, row + 12) do
-      if diagnostic_heading(lines[index]) then break end
+      if diagnostic_heading(diagnostic_line(index)) then break end
       if select_item(index) then goto open_location end
     end
   end
 
   if not path then
-    if not diagnostic_heading(lines[row] or '') then
+    if not diagnostic_heading(diagnostic_line(row)) then
       for index = row - 1, math.max(1, row - 12), -1 do
-        if diagnostic_heading(lines[index]) then break end
-        path, line, column = source_location(lines[index])
+        if diagnostic_heading(diagnostic_line(index)) then break end
+        path, line, column = source_location(diagnostic_line(index))
         if path then break end
       end
     end
     if not path then
       for index = row + 1, math.min(#lines, row + 12) do
-        if diagnostic_heading(lines[index]) then break end
-        path, line, column = source_location(lines[index])
+        if diagnostic_heading(diagnostic_line(index)) then break end
+        path, line, column = source_location(diagnostic_line(index))
         if path then break end
       end
     end
@@ -276,6 +283,10 @@ function M.jump_to_compiler_location(reuse_source_window)
   if not path:match('^/') then
     local cwd = terminal_cwd()
     local candidates = {}
+    local context = list and list.context
+    if type(context) == 'table' and type(context.cwd) == 'string' and vim.fn.isdirectory(context.cwd) == 1 then
+      table.insert(candidates, context.cwd)
+    end
     if cwd then
       table.insert(candidates, cwd)
       local project = vim.fs.root(cwd, '.git') or M.build_root(cwd)

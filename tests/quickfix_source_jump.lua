@@ -80,6 +80,32 @@ local function run()
   eq({ 2, 3 }, api.nvim_win_get_cursor(0))
   assert(vim.bo[unsaved].modified and vim.fn.filereadable(new) == 0)
   eq(terminal, api.nvim_win_get_buf(terminal_win))
+  vim.cmd.cclose()
+
+  -- A compiler location without a match in errorformat becomes an invalid
+  -- quickfix item displayed as '|| ...'. Parse the item's original text and
+  -- resolve it relative to the build cwd, not the outer Git root.
+  local nested = root .. '/nested project'
+  vim.fn.mkdir(root .. '/.git', 'p')
+  vim.fn.mkdir(root .. '/src', 'p')
+  vim.fn.mkdir(nested .. '/src', 'p')
+  local right = nested .. '/src/check.rs'
+  vim.fn.writefile({ 'fn wrong() {}' }, root .. '/src/check.rs')
+  vim.fn.writefile({ 'fn main() {', '    right();', '}' }, right)
+  vim.cmd.cd(vim.fn.fnameescape(root))
+  for _, row in ipairs({ 1, 2 }) do
+    vim.fn.setqflist({}, ' ', { items = {
+      { valid = 0, text = 'error: test' },
+      { valid = 0, text = ' --> src/check.rs:2:5' },
+    }, context = { cwd = nested } })
+    vim.cmd.copen()
+    api.nvim_win_set_cursor(0, { row, 0 })
+    api.nvim_feedkeys('gd', 'mx', false)
+    eq(right, api.nvim_buf_get_name(0))
+    eq({ 2, 4 }, api.nvim_win_get_cursor(0))
+    eq(terminal, api.nvim_win_get_buf(terminal_win))
+    vim.cmd.cclose()
+  end
 end
 local ok, err = xpcall(run, debug.traceback)
 for _,job in ipairs(jobs) do pcall(vim.fn.jobstop,job) end
