@@ -6,6 +6,10 @@ save the current file. Escape returns to Normal mode without saving.
 Use Ctrl+S to save the current buffer, Space w to save modified files,
 and Space cf to format and save the current file.
 
+Markdown documents soft-wrap prose and render headings, tables, checkboxes and code
+blocks in Normal mode. Insert and Visual modes show the raw Markdown.
+Use `:RenderMarkdown toggle` to switch the rendering off or on.
+
 ## Shortcuts
 
 | Key | Action |
