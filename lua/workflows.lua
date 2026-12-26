@@ -209,14 +209,24 @@ function M.jump_to_compiler_location(reuse_source_window)
   local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
   local path, line, column = source_location(lines[row] or '')
   local list, is_loclist = current_list()
+  local target_buf, lsp_byte_column
+  local function loaded_source(buf)
+    return buf and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf)
+      and vim.bo[buf].buftype == ''
+  end
   if list then
     local items = list.items
     local function select_item(index)
       local item = items[index]
       if item and item.valid == 1 and item.bufnr > 0 then
         local filename = vim.api.nvim_buf_get_name(item.bufnr)
-        if vim.fn.filereadable(filename) == 1 then
+        if filename ~= '' and (loaded_source(item.bufnr) or vim.fn.filereadable(filename) == 1) then
           path, line, column = filename, item.lnum, item.col
+          target_buf = item.bufnr
+          -- LSP locations_to_items has already converted columns to bytes.
+          local context = list.context
+          lsp_byte_column = type(context) == 'table' and type(context.method) == 'string'
+            and vim.startswith(context.method, 'textDocument/')
           return true
         end
         local parsed_path, parsed_line, parsed_column = source_location(lines[index] or '')
@@ -278,17 +288,17 @@ function M.jump_to_compiler_location(reuse_source_window)
       if vim.fn.filereadable(candidate) == 1 then filename = candidate; break end
     end
   end
-  if vim.fn.filereadable(filename) == 0 then
+  if not loaded_source(target_buf) and vim.fn.filereadable(filename) == 0 then
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
   end
+  local wanted = vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
   if reuse_source_window then
     -- Resolve the source before leaving the terminal (its cwd can differ).
     local api = vim.api
     local current = api.nvim_get_current_win()
     local previous = vim.fn.win_getid(vim.fn.winnr('#'))
     local target, fallback
-    local wanted = vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
     for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
       local buf = api.nvim_win_get_buf(win)
       local name = api.nvim_buf_get_name(buf)
@@ -310,30 +320,46 @@ function M.jump_to_compiler_location(reuse_source_window)
   elseif list then
     local target = is_loclist and list.filewinid or vim.fn.win_getid(vim.fn.winnr('#'))
     local function editor_window(win)
-      return win and win > 0 and vim.api.nvim_win_is_valid(win)
-        and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
-        and vim.fn.getwininfo(win)[1].quickfix == 0
+      if not win or win <= 0 or not vim.api.nvim_win_is_valid(win)
+        or vim.api.nvim_win_get_tabpage(win) ~= vim.api.nvim_get_current_tabpage()
+        or vim.api.nvim_win_get_config(win).relative ~= '' then return false end
+      local buf = vim.api.nvim_win_get_buf(win)
+      return vim.bo[buf].buftype == '' and vim.bo[buf].filetype ~= 'oil'
     end
-    if not editor_window(target) then
+    -- Preserve the owner of a location list. For quickfix, prefer an existing
+    -- code pane already displaying the target, never a terminal or Oil pane.
+    if not is_loclist or not editor_window(target) then
+      local fallback
       for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-        if editor_window(win) then target = win; break end
+        if editor_window(win) then
+          fallback = fallback or win
+          if vim.fs.normalize(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))) == wanted then
+            target = win
+            break
+          end
+        end
       end
+      if not editor_window(target) then target = fallback end
     end
     if editor_window(target) then vim.api.nvim_set_current_win(target) end
   end
-  -- A target already visible in a code pane may contain unsaved edits.
-  if not reuse_source_window or vim.fs.normalize(vim.api.nvim_buf_get_name(0))
-      ~= vim.fs.normalize(vim.fn.fnamemodify(filename, ':p')) then
-    local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(filename))
+  -- Reuse a loaded buffer, including a named file that has never been saved.
+  -- Re-editing an already visible modified file throws E37 or reloads disk.
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
+    local ok, err = pcall(function()
+      if loaded_source(target_buf) then
+        vim.api.nvim_win_set_buf(0, target_buf)
+      else
+        vim.cmd.edit(vim.fn.fnameescape(filename))
+      end
+    end)
     if not ok then
       if not tostring(err):find('E325:', 1, true) then error(err) end
       -- A declined swap conflict is a normal cancellation. If Neovim opened
       -- the requested buffer anyway, finish the jump without a Lua traceback.
     end
-    if vim.fs.normalize(vim.api.nvim_buf_get_name(0))
-        ~= vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
-        or not vim.api.nvim_buf_is_loaded(0) then
-      if reuse_source_window and vim.api.nvim_win_is_valid(origin_win) then
+    if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
+      if (reuse_source_window or list) and vim.api.nvim_win_is_valid(origin_win) then
         vim.api.nvim_set_current_win(origin_win)
       end
       return
@@ -343,7 +369,7 @@ function M.jump_to_compiler_location(reuse_source_window)
   local text = vim.api.nvim_buf_get_lines(0, target - 1, target, false)[1]
   local byte_col = math.max(0, (column or 1) - 1)
   local char_col = vim.str_byteindex(text, 'utf-32', byte_col, false)
-  if char_col ~= byte_col then
+  if not lsp_byte_column and char_col ~= byte_col then
     if vim.bo.filetype == 'rust' then
       byte_col = char_col
     else
