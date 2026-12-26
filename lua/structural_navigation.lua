@@ -128,8 +128,18 @@ function M.setup_motions()
               local prefix, name = unpack(direction)
               local key = prefix .. key_suffix
               local action = move['goto_' .. name .. '_' .. edge]
-              vim.keymap.set(modes, key, function() action(captures, 'textobjects') end,
-                { buffer = event.buf, desc = 'Go to ' .. name .. ' ' .. description .. ' ' .. edge })
+              vim.keymap.set(modes, key, function()
+                local start_operator = edge == 'start' and vim.api.nvim_get_mode().mode == 'no'
+                action(captures, 'textobjects')
+                -- The move plugin forces an inclusive Visual range for operators.
+                -- Starts should be exclusive, as in native word/section motions:
+                -- otherwise d]f deletes the first letter of the next function.
+                -- Undo only the Visual mode introduced by the plugin, leaving
+                -- explicit forced motions, end motions and selections intact.
+                if start_operator and vim.api.nvim_get_mode().mode == 'v' then
+                  vim.cmd('normal! v')
+                end
+              end, { buffer = event.buf, desc = 'Go to ' .. name .. ' ' .. description .. ' ' .. edge })
               for _, mode in ipairs(modes) do
                 undo[#undo + 1] = 'silent! ' .. mode .. 'unmap <buffer> ' .. key
               end
