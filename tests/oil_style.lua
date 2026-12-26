@@ -15,7 +15,10 @@ local function entry(name)
 end
 
 local function wait_entry(name)
-  assert(vim.wait(3000, function() return vim.bo.filetype == 'oil' and entry(name) ~= nil end),
+  assert(vim.wait(3000, function()
+    return vim.bo.filetype == 'oil' and vim.bo.modifiable
+      and not vim.b.oil_rendering and entry(name) ~= nil
+  end),
     'Oil entry not available: ' .. name)
 end
 
@@ -62,6 +65,7 @@ local function run()
   local status = require('lualine').statusline()
   assert(status:find('Files', 1, true) and status:find('NORMAL', 1, true), 'Oil statusline missing')
 
+  wait_entry('file.txt')
   api.nvim_win_set_cursor(0, { entry('file.txt'), 0 })
   press('dd')
   assert(vim.bo.modified and require('lualine').statusline():find('Pending changes', 1, true),
