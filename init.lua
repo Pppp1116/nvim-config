@@ -208,6 +208,35 @@ require('lazy').setup({
     },
   },
   {
+    'MeanderingProgrammer/render-markdown.nvim',
+    ft = 'markdown',
+    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.icons' },
+    opts = {
+      file_types = { 'markdown' },
+      -- Real documents only: leave LSP/Blink hover and scratch buffers alone.
+      ignore = function(buf)
+        return vim.bo[buf].buftype ~= '' or not vim.bo[buf].buflisted
+          or vim.api.nvim_buf_get_name(buf) == ''
+      end,
+      -- Never disable shared Markdown Tree-sitter query patterns (including
+      -- the native concealed code fences used by completion documentation).
+      patterns = { markdown = { disable = false } },
+      render_modes = { 'n' },
+      win_options = { conceallevel = { default = 0, rendered = 3 } },
+      sign = { enabled = false },
+      heading = {
+        icons = { '● ', '○ ', '· ' },
+        foregrounds = { '@keyword', '@type' },
+        backgrounds = { '@keyword', '@type' },
+      },
+      code = {
+        language = false, border = 'none',
+        highlight = 'CursorLine', highlight_inline = '@markup.raw',
+      },
+      latex = { enabled = false },
+    },
+  },
+  {
     'nvim-treesitter/nvim-treesitter',
     branch = 'main',
     lazy = false,
