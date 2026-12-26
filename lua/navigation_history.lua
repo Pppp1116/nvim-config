@@ -78,8 +78,16 @@ function M.definition(request)
 
     -- The quickfix item columns have already been converted to byte offsets.
     local start = { line = pos[1] - 1, character = pos[2] }
+    local was_loaded = api.nvim_buf_is_loaded(buf)
     if vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8') then
       record(from)
+    elseif not was_loaded then
+      -- Neovim's show_document catches E325, but bufload can still leave
+      -- the hidden target loaded. Do not silently bypass a swap on retry.
+      local name = api.nvim_buf_get_name(buf)
+      if require('swap_conflict').unload_failed_hidden(buf) then
+        vim.notify('Open ' .. vim.fn.fnamemodify(name, ':~:.') .. ' directly to resolve the failed load before retrying.', vim.log.levels.WARN)
+      end
     end
   end })
 end

@@ -8,6 +8,19 @@ local function clean_live_swap(info)
     and vim.uv.kill(info.pid, 0) == 0
 end
 
+-- An aborted hidden bufload can leave Neovim reporting the target as loaded.
+-- Call only for a buffer that was not loaded before the failed operation.
+-- Never unload a modified or displayed buffer, and never force the unload.
+function M.unload_failed_hidden(buf)
+  local api = vim.api
+  if api.nvim_buf_is_valid(buf) and api.nvim_buf_is_loaded(buf) and not vim.bo[buf].modified
+    and #vim.fn.win_findbuf(buf) == 0 then
+    api.nvim_buf_delete(buf, { unload = true })
+    return true
+  end
+  return false
+end
+
 function M.setup()
   local group = vim.api.nvim_create_augroup('UserSwapConflict', { clear = true })
   vim.api.nvim_create_autocmd('SwapExists', {

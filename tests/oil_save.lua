@@ -20,7 +20,9 @@ local function run()
   vim.fn.mkdir(folder)
 
   vim.cmd.Oil(vim.fn.fnameescape(directory))
-  assert(vim.wait(1000, function() return vim.fn.search('pending.txt', 'nw') > 0 end), 'Oil did not load')
+  assert(vim.wait(1000, function()
+    return vim.bo.modifiable and not vim.b.oil_rendering and vim.fn.search('pending.txt', 'nw') > 0
+  end), 'Oil did not finish loading')
   local oil = api.nvim_get_current_buf()
   api.nvim_win_set_cursor(0, { vim.fn.search('pending.txt', 'nw'), 0 })
   press('dd<Esc>')

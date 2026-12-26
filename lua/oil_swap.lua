@@ -38,13 +38,7 @@ function M.setup()
         local loaded, err = pcall(vim.fn.bufload, buf)
         if not loaded then
           if not tostring(err):find('E325:', 1, true) then error(err, 0) end
-          -- Failed hidden loads can leave Neovim reporting the buffer as
-          -- loaded. Unload only an unmodified, hidden buffer we just tried
-          -- to load; otherwise a second attempt could bypass the swap.
-          if vim.api.nvim_buf_is_loaded(buf) and not vim.bo[buf].modified
-            and #vim.fn.win_findbuf(buf) == 0 then
-            vim.api.nvim_buf_delete(buf, { unload = true })
-          end
+          require('swap_conflict').unload_failed_hidden(buf)
           failure.message = 'Swap conflict in ' .. vim.uri_to_fname(uri) .. '; open that file and resolve it before retrying.'
           error(failure, 0)
         end
