@@ -34,7 +34,10 @@ local function press(key)
 end
 
 local warnings, errors, hints = count(0), count(1), count(2)
-assert(warnings == 3 and errors == 3 and hints == 3, 'expected virtual text, sign and underline')
+assert(warnings == 3 and errors == 2 and hints == 3, 'expected error text/sign only; other diagnostics also underline')
+for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, { 1, 0 }, { 1, -1 }, { details = true })) do
+  assert(mark[4].hl_group ~= 'DiagnosticUnderlineError', 'error underline still rendered')
+end
 press('xw')
 assert(count(0) == 0 and count(1) == errors and count(2) == hints, 'expected only warnings hidden')
 assert(#vim.diagnostic.get(buf, { severity = severity.WARN }) == 1, 'warning disappeared from diagnostic data')

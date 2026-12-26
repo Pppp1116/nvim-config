@@ -136,6 +136,8 @@ Flash highlights matches for `f`, `F`, `t`, and `T` on the current line.
 The current search match uses bold dark text on yellow. Other matches use
 yellow text on a muted background. Trailing spaces and tabs have a red
 underline, and splits use brighter separators.
+Errors use inline messages and gutter signs, without an underline. Other diagnostic
+underlines remain enabled.
 
 ## Build and test
 

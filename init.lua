@@ -633,7 +633,8 @@ map('n', '<leader>cf', function()
   end
 end, { desc = 'Format and save file' })
 
-vim.diagnostic.config({ severity_sort = true, underline = true, update_in_insert = true,
+vim.diagnostic.config({ severity_sort = true, update_in_insert = true,
+  underline = { severity = { vim.diagnostic.severity.WARN, vim.diagnostic.severity.INFO, vim.diagnostic.severity.HINT } },
   virtual_text = inline_diagnostic_options, float = { border = 'rounded', focus = false } })
 require('diagnostic_display').setup()
 require('mark_signs').setup()

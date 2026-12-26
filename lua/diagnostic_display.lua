@@ -8,8 +8,15 @@ function M.setup()
     local options = config[handler]
     normal[handler] = options
     if options then
+      local enabled = type(options) == 'table' and options.severity
+      local visible = { severity.ERROR, severity.INFO, severity.HINT }
+      -- Preserve any existing severity list when toggling warnings, notably
+      -- the underline handler's exclusion of errors.
+      if vim.islist(enabled) then
+        visible = vim.tbl_filter(function(value) return value ~= severity.WARN end, enabled)
+      end
       without_warnings[handler] = vim.tbl_extend('force', type(options) == 'table' and options or {}, {
-        severity = { severity.ERROR, severity.INFO, severity.HINT },
+        severity = visible,
       })
     else
       without_warnings[handler] = false
