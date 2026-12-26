@@ -55,9 +55,10 @@ function M.record_terminal_jump(from)
   if from and is_terminal(from.buf) and is_source(api.nvim_get_current_buf()) then record(from) end
 end
 
-function M.definition()
+function M.definition(request)
   local from = location()
-  vim.lsp.buf.definition({ on_list = function(result)
+  request = request or vim.lsp.buf.definition
+  request({ on_list = function(result)
     if api.nvim_get_current_win() ~= from.win or not same_place(from, location()) then return end
     local items = result.items
     if #items > 1 then

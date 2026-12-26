@@ -115,7 +115,8 @@ sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
 protocol enabled by Neovim.
 Structural motions and assignment objects use Tree-sitter captures in Rust, C,
 C++, Lua and Python. Type motions apply to Rust, C, C++ and Python.
-Lowercase letters target starts and uppercase letters target ends. `[` moves
+Lowercase letters target starts and uppercase letters target ends. Operator
+motions to starts are exclusive, so `d]f` preserves the next function. `[` moves
 backward and `]` moves forward. The spelling keys use Neovim's spelling rules
 when `:setlocal spell` is enabled.
 Where a motion is available, its buffer-local mapping takes precedence over the

@@ -660,7 +660,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end, 'Open web link or go to definition')
     bind('grr', vim.lsp.buf.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
-    bind('grt', vim.lsp.buf.type_definition, 'Go to type definition')
+    bind('grt', function() navigation.definition(vim.lsp.buf.type_definition) end, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')
     bind('<leader>fw', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
     bind('K', function() vim.lsp.buf.hover({ focus = false }) end, 'Documentation')

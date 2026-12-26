@@ -93,6 +93,29 @@ local ok, err = xpcall(function()
   assert(vim.fn.expand('%:t') == 'first.txt')
   keys('<C-o>')
   at('third.txt', 1, 0)
+
+  -- A type definition in the same file must be a custom history stop just
+  -- like gd, rather than letting Ctrl+O skip to an unrelated older file.
+  local target = api.nvim_get_current_buf()
+  api.nvim_win_set_cursor(0, { 2, 1 })
+  vim.lsp.buf.type_definition = function(opts)
+    local uri = vim.uri_from_bufnr(target)
+    local start = { line = 3, character = 2 }
+    if opts and opts.on_list then
+      opts.on_list({ title = 'Type definition', items = { { bufnr = target, lnum = 4, col = 3 } } })
+    else
+      vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8')
+    end
+  end
+  api.nvim_exec_autocmds('LspAttach', {
+    group = 'UserLsp', buffer = target, data = { client_id = -1 },
+  })
+  keys('grt')
+  at('third.txt', 4, 2)
+  keys('<C-o>')
+  at('third.txt', 2, 1)
+  keys(' i')
+  at('third.txt', 4, 2)
 end, debug.traceback)
 vim.fn.delete(temp, 'rf')
 if not ok then
