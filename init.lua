@@ -304,6 +304,24 @@ require('lazy').setup({
 
   -- Project search and file browsing.
   {
+    'folke/snacks.nvim',
+    opts = { picker = { sources = {
+      smart = { confirm = require('snacks_navigation').confirm },
+      files = { confirm = require('snacks_navigation').confirm },
+    } } },
+    keys = {
+      { '<leader><space>', function()
+        require('snacks').picker.smart({ filter = { cwd = true } })
+      end, desc = 'Go to file' },
+      { '<leader>fp', function()
+        require('snacks').picker.projects({
+          dev = { '~/Desktop/Projects' },
+          patterns = { '.sl', '.git', 'Cargo.toml', 'CMakeLists.txt', 'pyproject.toml' },
+        })
+      end, desc = 'Projects' },
+    },
+  },
+  {
     'nvim-telescope/telescope.nvim',
     dependencies = { 'nvim-lua/plenary.nvim', { 'nvim-mini/mini.icons', opts = {} } },
     opts = function()
@@ -684,7 +702,7 @@ map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
 map({ 'n', 'x' }, '<leader>P', '"+P', { desc = 'Paste before from system clipboard' })
 map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current buffer' })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
-map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
+map('n', '<leader>fe', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
 map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })

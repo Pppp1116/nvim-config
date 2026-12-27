@@ -165,7 +165,7 @@ def run(seed, steps):
                             raise
                 elif operation == "oil":
                     target = rng.choice(paths)
-                    editor.keys("  ")
+                    editor.keys(" fe")
                     editor.wait("vim.bo.filetype == 'oil' and vim.bo.modifiable and not vim.b.oil_rendering")
                     editor.lua("""
                         local name = ...

@@ -14,7 +14,9 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 
 | Key | Action |
 | --- | --- |
-| Space Space | Oil file browser with file-type and named-folder icons (`-` goes to parent inside Oil) |
+| Space Space | Smart file picker (open, recent, and current-directory files) |
+| Space fp | Switch projects from ~/Desktop/Projects (project discovery requires fd or fdfind) |
+| Space fe | Oil file browser with file-type and named-folder icons (`-` goes to parent inside Oil) |
 | Space rn (Oil) | Stage a rename for the selected file or folder |
 | `jk` (Oil) | Review and save pending filesystem edits |
 | Space ff | Find files by name |
