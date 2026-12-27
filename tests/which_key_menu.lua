@@ -117,10 +117,15 @@ local function run()
   wait_for(function() return api.nvim_get_current_line() == '(word) (other)' end, 'surround repeat failed')
   api.nvim_set_current_line('word other')
   api.nvim_win_set_cursor(0, { 28, 0 })
+  -- Recording is deliberately disabled in the user config. Temporarily
+  -- restore the native key in this disposable buffer to cover replay and
+  -- WhichKey's recording-mode guard.
+  vim.keymap.set('n', 'q', 'q', { buffer = true })
   api.nvim_input('qzsaiw)q')
   wait_for(function()
     return api.nvim_get_current_line() == '(word) other' and vim.fn.reg_recording() == ''
   end, 'surround macro recording failed')
+  vim.keymap.del('n', 'q', { buffer = true })
   api.nvim_win_set_cursor(0, { 28, 7 })
   api.nvim_input('@z')
   wait_for(function() return api.nvim_get_current_line() == '(word) (other)' end, 'surround macro replay failed')

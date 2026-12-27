@@ -579,6 +579,10 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+-- Prevent accidental macro recording; existing register playback stays native.
+map({ 'n', 'x' }, 'q', '<Nop>', { desc = 'Disable macro recording' })
+map('n', 'U', '<C-r>', { desc = 'Redo' })
+map({ 'n', 'i', 'x' }, '<C-z>', '<cmd>wqall<cr>', { desc = 'Save all and quit' })
 map({ 'n', 'x', 'o' }, '<Home>', '^', { desc = 'Go to first non-whitespace character' })
 map('i', '<Home>', function()
   if vim.bo.buftype ~= '' then return '<Home>' end
