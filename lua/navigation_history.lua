@@ -163,13 +163,9 @@ function M.setup()
   })
   local function back() traverse(history, forward) end
   local function next_location() traverse(forward, history) end
-  for _, key in ipairs({ '<C-o>', '<leader>o' }) do
-    vim.keymap.set('n', key, back, { desc = 'Go back to previous file or definition origin' })
-  end
+  vim.keymap.set('n', '<C-o>', back, { desc = 'Go back to previous file or definition origin' })
   -- Keep Ctrl+I for split navigation; Tab remains a distinct forward binding.
-  for _, key in ipairs({ '<leader>i', '<Tab>' }) do
-    vim.keymap.set('n', key, next_location, { desc = 'Go forward in file and definition history' })
-  end
+  vim.keymap.set('n', '<Tab>', next_location, { desc = 'Go forward in file and definition history' })
 end
 
 return M

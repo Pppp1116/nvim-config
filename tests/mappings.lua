@@ -13,7 +13,6 @@ local global = {
   cf = 'Format and save file', xd = 'Show diagnostic', xq = 'List diagnostics',
   xt = 'Toggle all diagnostics',
   v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
-  o = 'Go back to previous file or definition origin', i = 'Go forward in file and definition history',
 }
 for key, description in pairs(global) do
   local item = mapping(key)
@@ -21,7 +20,7 @@ for key, description in pairs(global) do
 end
 
 local obsolete = { 'fS', 'ca', 'f', 'gB', 'hb', 'hs', 'hp', 'hd', 'ug', 'ub',
-  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr', 'O', 'I',
+  'd', 'ud', 're', 'rr', 'rt', 'ih', 'lc', 'fr', 'o', 'i', 'O', 'I',
   'gg', 'gb', 'gl', 'gc', 'gf', 'gu', 'gi', 'gs', 'gp', 'gh', 'gd',
   'bb', 'bc', 'bs', 'bo', 'br', 'tt', 'tr', 'db', 'dc', 'dt', 'dn', 'di', 'do', 'dr', 'dv', 'dh' }
 for _, key in ipairs(obsolete) do

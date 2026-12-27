@@ -41,7 +41,7 @@ local function run()
   assert(api.nvim_get_current_win() == terminal_win and api.nvim_get_current_buf() == terminal,
     'gD history did not restore the original terminal pane')
   assert(vim.fn.winsaveview().topline == split_view.topline, 'terminal view was not restored')
-  press(' i')
+  press('<Tab>')
   assert(api.nvim_get_current_win() == source and api.nvim_buf_get_name(0) == file,
     'forward from terminal did not reuse the code pane')
 
@@ -73,14 +73,14 @@ local function run()
   assert(vim.deep_equal(api.nvim_buf_get_lines(terminal, 0, -1, false), before),
     'terminal scrollback changed')
   assert(vim.fn.jobwait({job}, 0)[1] == -1 and count_windows() == 1)
-  press(' i')
+  press('<Tab>')
   assert(api.nvim_get_current_buf() == source_buf and vim.bo.modified,
     'forward navigation lost the unsaved source buffer')
   assert(api.nvim_buf_get_lines(0, 0, 1, false)[1]:find('second unsaved edit', 1, true))
-  press(' o')
-  assert(api.nvim_get_current_buf() == terminal, 'Space o differs from Ctrl+O')
+  press('<C-o>')
+  assert(api.nvim_get_current_buf() == terminal, 'second backward jump failed')
   press('<Tab>')
-  assert(api.nvim_get_current_buf() == source_buf, 'Tab differs from Space i')
+  assert(api.nvim_get_current_buf() == source_buf, 'second forward jump failed')
   api.nvim_buf_delete(terminal, { force = true })
   press('<C-o>')
   assert(vim.bo.buftype ~= 'terminal', 'history resurrected a deleted terminal')

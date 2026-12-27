@@ -266,8 +266,8 @@ require('lazy').setup({
     dependencies = { 'nvim-lua/plenary.nvim' },
     opts = function()
       local mappings = {
-        ['<C-j>'] = 'move_selection_next',
-        ['<C-k>'] = 'move_selection_previous',
+        ['<C-j>'] = false,
+        ['<C-k>'] = false,
         ['<C-d>'] = 'preview_scrolling_down',
         ['<C-u>'] = 'preview_scrolling_up',
         ['<C-e>'] = 'close',
@@ -319,11 +319,21 @@ require('lazy').setup({
         ['<C-n>'] = false,
         ['<C-p>'] = false,
         ['<C-y>'] = false,
-        ['<C-j>'] = { 'select_next', 'fallback' },
-        ['<C-k>'] = { 'select_prev', 'fallback' },
+        ['<C-j>'] = false,
+        ['<C-k>'] = false,
         ['<C-d>'] = { 'scroll_documentation_down', 'fallback' },
         ['<C-u>'] = { 'scroll_documentation_up', 'fallback' },
-        ['<CR>'] = { 'accept', 'fallback' },
+        ['<CR>'] = { 'fallback' },
+        ['<A-Up>'] = { function(cmp)
+          local move = function() vim.api.nvim_feedkeys(vim.keycode('<Up>'), 'n', false) end
+          if not cmp.hide({ callback = move }) then move() end
+          return true
+        end },
+        ['<A-Down>'] = { function(cmp)
+          local move = function() vim.api.nvim_feedkeys(vim.keycode('<Down>'), 'n', false) end
+          if not cmp.hide({ callback = move }) then move() end
+          return true
+        end },
         ['<Tab>'] = { 'accept', 'snippet_forward', 'select_and_accept', 'fallback' },
         ['<C-e>'] = { 'cancel', 'fallback' },
       },
@@ -364,7 +374,7 @@ require('lazy').setup({
       },
       signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
       cmdline = {
-        keymap = { preset = 'inherit', ['<CR>'] = false },
+        keymap = { preset = 'inherit', ['<CR>'] = false, ['<A-Up>'] = false, ['<A-Down>'] = false },
         completion = {
           list = { selection = { preselect = false, auto_insert = false } },
           menu = { auto_show = true },

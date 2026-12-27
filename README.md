@@ -25,8 +25,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | gd / grr / K | Open web link or go to definition / references / documentation |
-| Ctrl+O / Space o | Go back through file switches and definition jumps |
-| Space i / Tab (Normal mode) | Go forward through file switches and definition jumps |
+| Ctrl+O | Go back through file switches and definition jumps |
+| Tab (Normal mode) | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
@@ -40,17 +40,18 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
 | Ctrl+Space | Open completion |
-| Down / Up or Ctrl+J / Ctrl+K | Next / previous completion suggestion |
+| Down / Up | Next / previous completion suggestion |
+| Alt+Up / Alt+Down (Insert mode) | Close completion and move the cursor one line |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
 | Tab (Insert mode) | Accept a completion, advance a snippet, or move to or apply indentation |
 | Ctrl+E | Dismiss completion |
-| Ctrl+J / Ctrl+K in Telescope | Next / previous result |
+| Down / Up in Telescope | Next / previous result |
 | Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
 | Ctrl+E / Esc in Telescope | Close the picker |
 | Enter in Telescope | Open the selected result |
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
-| Enter | Accept a selected suggestion, expand a pair, or insert an indented newline |
+| Enter | Insert an indented newline (including paired delimiters), never accept a suggestion |
 | Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
@@ -91,9 +92,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
-Ctrl+O and Space o go back through the same session history of file switches
-and definition jumps, including jumps from terminal diagnostics. Space i and
-Normal-mode Tab go forward. Oil and anonymous
+Ctrl+O goes back through the session history of file switches
+and definition jumps, including jumps from terminal diagnostics. Normal-mode Tab goes forward. Oil and anonymous
 buffers are not history destinations. In-file motions leave this history intact.
 A new file switch or definition jump clears its forward history. Ctrl+I requires a terminal that
 sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard

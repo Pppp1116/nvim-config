@@ -82,10 +82,42 @@ local function run()
       wait_for(cmp.get_selected_item, 'completion was not selected')
     end
     api.nvim_input(key)
-    wait_for(function() return api.nvim_get_current_line() == 'alphabet' end, key .. ' did not accept completion')
+    if key == '<CR>' then
+      wait_for(function() return api.nvim_buf_line_count(0) == 3 end, 'Enter did not insert a newline')
+      eq('alph', api.nvim_buf_get_lines(0, 1, 2, false)[1])
+    else
+      wait_for(function() return api.nvim_get_current_line() == 'alphabet' end, 'Tab did not accept completion')
+    end
     api.nvim_input('<Esc>')
     wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
   end
+
+  -- Alt+Up/Down must bypass completion selection without modifying text.
+  for _, motion in ipairs({ { '<A-Up>', 1 }, { '<A-Down>', 3 } }) do
+    set({ 'alphabet', 'alph', 'below' }, 2)
+    api.nvim_input('A')
+    wait_for(function() return vim.fn.mode() == 'i' end, 'did not enter Insert mode')
+    assert(cmp.show({ providers = { 'buffer' } }))
+    wait_for(cmp.is_visible, 'completion did not open')
+    api.nvim_input('<Down>')
+    wait_for(cmp.get_selected_item, 'Down did not select a completion')
+    api.nvim_input(motion[1])
+    wait_for(function() return api.nvim_win_get_cursor(0)[1] == motion[2] and not cmp.is_visible() end,
+      motion[1] .. ' did not close completion and move the cursor')
+    eq('alph', api.nvim_buf_get_lines(0, 1, 2, false)[1])
+    api.nvim_input('<Esc>')
+    wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
+  end
+
+  set({ 'first', 'middle', 'last' }, 2)
+  api.nvim_input('i')
+  wait_for(function() return vim.fn.mode() == 'i' end, 'did not enter Insert mode')
+  api.nvim_input('<A-Up>')
+  wait_for(function() return api.nvim_win_get_cursor(0)[1] == 1 end, 'Alt+Up did not move without a menu')
+  api.nvim_input('<A-Down>')
+  wait_for(function() return api.nvim_win_get_cursor(0)[1] == 2 end, 'Alt+Down did not move without a menu')
+  api.nvim_input('<Esc>')
+  wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
 
   set({ '' }, 1)
   api.nvim_input('i<Cmd>lua vim.snippet.expand("${1:placeholder}\\n${2:next}$0")<CR>')
