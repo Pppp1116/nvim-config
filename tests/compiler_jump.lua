@@ -7,9 +7,9 @@ local expected = nested .. '/src/check.c'
 vim.fn.writefile({ '/* right */', 'int nested;' }, expected)
 vim.fn.writefile({ '/* wrong */', 'int outer;' }, temp .. '/src/check.c')
 local live_job
-local function jump_from_terminal()
+local function jump_from_terminal(heading)
   assert(vim.wait(1000, function()
-    return vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == 'error: test diagnostic'
+    return vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == heading
   end), 'terminal never displayed the diagnostic')
   vim.cmd.stopinsert()
   vim.api.nvim_win_set_cursor(0, { 1, 0 })
@@ -24,7 +24,17 @@ local ok, err = xpcall(function()
   local job = vim.fn.jobstart({ 'sh', '-c', diagnostic }, { term = true, cwd = nested })
   assert(job > 0, 'could not start compiler terminal fixture')
   assert(vim.fn.jobwait({ job }, 2000)[1] == 0, 'compiler fixture did not finish')
-  jump_from_terminal()
+  jump_from_terminal('error: test diagnostic')
+
+  -- Modern Rust panic headers include the thread name and optional thread ID.
+  for _, prefix in ipairs({ "thread 'main' (15707) panicked at ", "thread 'worker' panicked at " }) do
+    vim.cmd.enew()
+    local heading = prefix .. 'src/check.c:2:5:'
+    local panic_job = vim.fn.jobstart({ 'sh', '-c', 'printf "%s\\n" "$1"', 'sh', heading },
+      { term = true, cwd = nested })
+    assert(panic_job > 0 and vim.fn.jobwait({ panic_job }, 2000)[1] == 0, 'panic fixture did not finish')
+    jump_from_terminal(heading)
+  end
 
   -- A live terminal should still prefer its current directory after cd.
   if vim.fn.has('linux') == 1 then
@@ -32,7 +42,7 @@ local ok, err = xpcall(function()
     local command = 'cd ' .. vim.fn.shellescape(nested) .. ' && ' .. diagnostic .. '; read line'
     live_job = vim.fn.jobstart({ 'sh', '-c', command }, { term = true, cwd = temp })
     assert(live_job > 0, 'could not start live terminal fixture')
-    jump_from_terminal()
+    jump_from_terminal('error: test diagnostic')
   end
 end, debug.traceback)
 if live_job and live_job > 0 then vim.fn.jobstop(live_job) end

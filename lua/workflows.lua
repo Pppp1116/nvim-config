@@ -122,6 +122,8 @@ local function source_location(text)
   text = text:gsub('\27%[[%d;]*m', '')
   text = text:gsub('^%s*%-%->%s*', ''):gsub('^%s*:::%s*', '')
   text = vim.trim(text)
+  -- Rust panic headers put a thread name (and sometimes ID) before the path.
+  text = text:gsub('^thread%s+.-%s+panicked at%s+', '')
   local path, line, column = text:match('^(.-)|(%d+)%s+col%s+(%d+)|')
   if not path then path, line, column = text:match('^(.-)|(%d+)|%s*(%d+)') end
   if not path then path, line, column = text:match('^(.-):(%d+):(%d+)') end
@@ -355,7 +357,35 @@ function M.jump_to_compiler_location(reuse_source_window)
   navigation.record_terminal_jump(terminal_origin)
 end
 
+-- Neovim 0.13.0's built-in OSC 133 prompt marker only checks the lower
+-- bound of the event row. A delayed request can refer to an unavailable
+-- row in the terminal buffer. Keep the native callback for all valid events.
+local function guard_terminal_prompt()
+  local version = vim.version()
+  if version.major ~= 0 or version.minor ~= 13 or version.patch ~= 0 then return end
+  local api = vim.api
+  for _, autocmd in ipairs(api.nvim_get_autocmds({ event = 'TermRequest', group = 'nvim.terminal' })) do
+    if autocmd.desc == 'Mark shell prompts indicated by OSC 133 sequences for navigation'
+      and type(autocmd.callback) == 'function' then
+      local native = autocmd.callback
+      api.nvim_del_autocmd(autocmd.id)
+      api.nvim_create_autocmd('TermRequest', {
+        group = autocmd.group, pattern = autocmd.pattern, desc = autocmd.desc .. ' (bounds checked)',
+        callback = function(event)
+          if event.data.sequence:match('^\027]133;A') then
+            local row = event.data.cursor[1]
+            if not api.nvim_buf_is_loaded(event.buf) or row < 1
+              or row > api.nvim_buf_line_count(event.buf) then return end
+          end
+          return native(event)
+        end,
+      })
+    end
+  end
+end
+
 function M.setup()
+  guard_terminal_prompt()
   vim.opt.autoread = true
   local group = vim.api.nvim_create_augroup('UserExternalReload', { clear = true })
   local jump_group = vim.api.nvim_create_augroup('UserCompilerOutputJump', { clear = true })
