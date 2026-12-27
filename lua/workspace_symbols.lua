@@ -2,6 +2,13 @@ local M = {}
 local api = vim.api
 local method = 'workspace/symbol'
 local paths = require('literal_paths')
+local search_generation = 0
+local group = api.nvim_create_augroup('UserWorkspaceSearch', { clear = true })
+api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'DirChanged' }, {
+  group = group,
+  callback = function() search_generation = search_generation + 1 end,
+})
+
 
 local function normalized(path)
   return vim.uv.fs_realpath(path) or paths.normalize(path)
@@ -37,7 +44,7 @@ end
 -- server exits before replying, the picker can remain stuck indefinitely.
 -- Track the original participants and complete on detach, cancellation or
 -- timeout, retaining results already received from the other servers.
-local function open_picker(buf)
+local function open_picker(buf, project_client)
   local config = require('telescope.config').values
   local pickers = require('telescope.pickers')
   local finders = require('telescope.finders')
@@ -47,9 +54,15 @@ local function open_picker(buf)
   local abort_pending, prompt_buffer, pending_text
 
   local function query(prompt)
-    if not api.nvim_buf_is_loaded(buf) then return {} end
+    local clients
+    if project_client then
+      if prompt == '' or project_client:is_stopped() then return {} end
+      clients = { project_client }
+    else
+      if not api.nvim_buf_is_loaded(buf) then return {} end
+      clients = vim.lsp.get_clients({ bufnr = buf, method = method })
+    end
     local send, receive = channel.oneshot()
-    local clients = vim.lsp.get_clients({ bufnr = buf, method = method })
     if #clients == 0 then return {} end
     local waiting, items, seen = {}, {}, {}
     for _, client in ipairs(clients) do waiting[client.id] = { client = client } end
@@ -77,13 +90,23 @@ local function open_picker(buf)
       waiting[id] = nil
       if not next(waiting) then finish(false) end
     end
-    detach = api.nvim_create_autocmd('LspDetach', {
-      buffer = buf,
-      callback = function(event)
-        local id = event.data.client_id
-        if waiting[id] then complete(id) end
-      end,
-    })
+    if project_client then
+      -- An unattached workspace server does not emit a buffer detach event.
+      local function check_stopped()
+        if finished then return end
+        if project_client:is_stopped() then complete(project_client.id)
+        else vim.defer_fn(check_stopped, 100) end
+      end
+      vim.defer_fn(check_stopped, 100)
+    else
+      detach = api.nvim_create_autocmd('LspDetach', {
+        buffer = buf,
+        callback = function(event)
+          local id = event.data.client_id
+          if waiting[id] then complete(id) end
+        end,
+      })
+    end
     timer = vim.defer_fn(function() finish(false) end, 5000)
     local function request_client(client)
       local record = waiting[client.id]
@@ -118,7 +141,7 @@ local function open_picker(buf)
   end
 
   pickers.new(opts, {
-    prompt_title = 'LSP Dynamic Workspace Symbols',
+    prompt_title = project_client and 'Rust Workspace Symbols' or 'LSP Dynamic Workspace Symbols',
     finder = finders.new_dynamic({
       entry_maker = require('telescope.make_entry').gen_from_lsp_symbols(opts),
       fn = query,
@@ -150,7 +173,45 @@ local function open_picker(buf)
   }):find()
 end
 
+local function search_project(directory, project)
+  search_generation = search_generation + 1
+  local generation = search_generation
+  local buf, win = api.nvim_get_current_buf(), api.nvim_get_current_win()
+  local function current()
+    return search_generation == generation and api.nvim_get_current_win() == win
+      and api.nvim_get_current_buf() == buf and require('workflows').current_directory() == directory
+  end
+  project.ensure(directory, function(client)
+    if not current() then return end
+    if not client then
+      vim.notify('Rust Analyzer could not start for this project.', vim.log.levels.WARN)
+      return
+    end
+    local deadline = vim.uv.now() + 30000
+    local function open_when_ready()
+      if not current() then return end
+      if client:is_stopped() then
+        vim.notify('Rust Analyzer stopped before workspace search was ready.', vim.log.levels.WARN)
+      elseif project.ready(client) or (client.initialized and vim.uv.now() >= deadline) then
+        if client:supports_method(method) then open_picker(nil, client)
+        else vim.notify('Rust Analyzer does not support workspace symbols.', vim.log.levels.WARN) end
+      elseif vim.uv.now() < deadline then
+        vim.defer_fn(open_when_ready, 100)
+      else
+        vim.notify('Rust Analyzer is still starting. Try Space fw again shortly.', vim.log.levels.WARN)
+      end
+    end
+    if not project.ready(client) then vim.notify('Rust Analyzer is indexing this workspace…') end
+    open_when_ready()
+  end)
+end
+
+
 function M.search()
+  local directory = require('workflows').current_directory()
+  local project = require('rust_project')
+  if project.marker(directory) then search_project(directory, project); return end
+  search_generation = search_generation + 1
   local buf = api.nvim_get_current_buf()
   if #vim.lsp.get_clients({ bufnr = buf, method = method }) > 0 then
     open_picker(buf)
@@ -160,7 +221,6 @@ function M.search()
   -- Oil, terminal and unnamed buffers have no LSP attachment. Reuse an
   -- already-attached source from the most specific containing workspace,
   -- never an arbitrary client belonging to another project.
-  local directory = require('workflows').current_directory()
   local best_buf, best_length = nil, -1
   if directory then
     directory = normalized(directory)

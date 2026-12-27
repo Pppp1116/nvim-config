@@ -11,7 +11,7 @@ end
 
 local global = {
   cf = 'Format and save file', xd = 'Show diagnostic', xq = 'List diagnostics',
-  xt = 'Toggle all diagnostics', fw = 'Find workspace symbols',
+  xt = 'Toggle all diagnostics', fw = 'Find workspace symbols', bd = 'Close file, keep splits',
   v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
 }
 for key, description in pairs(global) do
@@ -60,12 +60,12 @@ check(not api.nvim_win_is_valid(upper_right) and api.nvim_win_is_valid(lower_rig
 vim.cmd.only()
 
 local groups = {
-  f = 'Find', r = 'Refactor', c = 'Code', x = 'Diagnostics', u = 'Settings',
+  f = 'Find', b = 'Buffers', r = 'Refactor', c = 'Code', x = 'Diagnostics', u = 'Settings',
 }
 local spec = require('which-key.config').options.spec
 for _, item in ipairs(spec) do
   local key = item[1]:match('^<leader>(.)$')
-  check(not vim.tbl_contains({ 'b', 'd', 'g', 't' }, key), 'removed Which-key group remains')
+  check(not vim.tbl_contains({ 'd', 'g', 't' }, key), 'removed Which-key group remains')
   if key and groups[key] then
     check(item.group == groups[key], 'wrong Which-key group for Space ' .. key)
     groups[key] = nil

@@ -99,6 +99,41 @@ function M.rename_oil_entry()
   end)
 end
 
+-- Close the current file, not its windows. Use an already-loaded ordinary
+-- buffer (or an empty buffer), so changing views cannot start a terminal or
+-- load a conflicting swap from an unrelated hidden file.
+function M.close_file()
+  local api = vim.api
+  local buf = api.nvim_get_current_buf()
+  if vim.bo[buf].buftype ~= '' or vim.bo[buf].filetype == 'oil' then
+    vim.notify('Space bd only closes ordinary file buffers.', vim.log.levels.WARN)
+    return
+  end
+  if vim.bo[buf].modified then
+    vim.notify('Save the file first', vim.log.levels.WARN)
+    return
+  end
+
+  local previous, wrap
+  for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1, bufloaded = 1 })) do
+    local other = info.bufnr
+    if other ~= buf and vim.bo[other].buftype == '' and vim.bo[other].filetype ~= 'oil' then
+      if not wrap or other > wrap then wrap = other end
+      if other < buf and (not previous or other > previous) then previous = other end
+    end
+  end
+  local replacement = previous or wrap or api.nvim_create_buf(true, false)
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    if api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == buf then
+      api.nvim_win_set_buf(win, replacement)
+    end
+  end
+  if api.nvim_buf_is_valid(buf) then
+    local ok, err = pcall(api.nvim_buf_delete, buf, {})
+    if not ok then vim.notify('Could not close file: ' .. tostring(err), vim.log.levels.WARN) end
+  end
+end
+
 function M.save_all()
   local failures = {}
   for _, info in ipairs(vim.fn.getbufinfo({ bufloaded = 1, bufmodified = 1 })) do

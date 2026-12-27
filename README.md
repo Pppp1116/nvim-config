@@ -25,6 +25,10 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
+| d / D / c / C / x | Delete or change without replacing your unnamed register; an explicit named register still works |
+| X | Cut the current line in Normal mode, or the selection in Visual mode |
+| p (Visual mode) | Paste over a selection without overwriting the copied text |
+| Space bd | Close the current unmodified ordinary buffer, keeping its splits |
 | gd / grr / K | Open web link or go to definition / references / documentation |
 | Ctrl+O | Go back through file switches and definition jumps |
 | Tab (Normal mode) | Go forward through file switches and definition jumps |
@@ -54,7 +58,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Home | Go to the first non-whitespace character in the current line |
 | Backspace (Insert mode) | Delete the preceding character without deleting its matching closer |
-| Enter | Insert an indented newline (including paired delimiters), never accept a suggestion |
+| Enter | Insert an indented newline (including paired delimiters), continue comments, never accept a suggestion |
+| o / O | Open a line below / above without continuing a comment |
 | Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
@@ -227,15 +232,21 @@ Rustaceanvim manages the single Rust language server, with `cargo check` on save
 build scripts, procedural macros, auto-import/snippet completion,
 macro expansion and error explanations. Rust-src is installed for standard-library
 navigation. Cargo uses normal default features rather than forcing all features.
-Workspace symbol search (Space fw) includes functions and other symbol kinds,
-with up to 512 results per Rust request. It also works from Oil or a terminal
-in the same workspace when an appropriate language server is already attached
-to a source buffer. Otherwise, it asks you to open a source file first.
+Rust Analyzer starts indexing when entering a Rust workspace (Cargo.toml or
+rust-project.json), including from an empty editor, Oil or a terminal with a
+known working directory. It does not open hidden source files or create swap
+files to initialize the server. Opening Rust files attaches them to that same
+workspace client. Workspace symbol search (Space fw) works before opening a
+source file, waits asynchronously for initial indexing, and includes functions
+and other symbol kinds with up to 512 results per Rust request. Other language
+servers still attach normally to their supported source filetypes.
 Telescope shows filenames first, muted directory paths, and icons from MiniIcons;
 its responsive layout keeps the prompt and best matches at the top.
 Per-project `rust-analyzer.json` settings can override the defaults. For example:
 `{"rust-analyzer":{"cargo":{"features":["your-feature"]}}}`.
-Use `:RustAnalyzer restart` after changing toolchains and `:RustLsp` for Rust tools.
+Use native `:lsp restart` from a Rust file to restart its workspace client, and
+`:RustLsp` for Rust tools. Reopen Neovim after changing project toolchains so the
+Rust Analyzer executable is resolved again.
 Rustaceanvim is pinned to version 8 for this Neovim setup.
 
 C and C++ use `clangd` from PATH. External tools are managed outside Neovim.

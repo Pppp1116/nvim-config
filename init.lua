@@ -162,6 +162,7 @@ require('lazy').setup({
       sort = { require('which_key_menu').priority, 'local', 'order', 'group', 'alphanum', 'mod' },
       spec = {
         { '<leader>f', group = 'Find' },
+        { '<leader>b', group = 'Buffers' },
         { '<leader>r', group = 'Refactor' },
         { '<leader>c', group = 'Code' },
         { '<leader>x', group = 'Diagnostics' },
@@ -175,7 +176,10 @@ require('lazy').setup({
     'nvim-mini/mini.pairs',
     version = false,
     config = function()
-      require('mini.pairs').setup()
+      local before = { neigh_pattern = '^[^\\][^%w_]' }
+      require('mini.pairs').setup({
+        mappings = { ['('] = before, ['['] = before, ['{'] = before },
+      })
       -- Preserve native single-character Backspace, even inside empty pairs.
       vim.keymap.del('i', '<BS>')
     end,
@@ -455,10 +459,11 @@ require('lazy').setup({
       vim.g.rustaceanvim = {
         tools = { code_actions = { ui_select_fallback = true } },
         server = {
-          cmd = function()
-            -- Resolve from the Rust file's directory, even if Neovim was opened elsewhere.
+          auto_attach = function(buf) return require('rust_project').auto_attach(buf) end,
+          cmd = function(directory)
+            -- Resolve from the project or Rust file, even if Neovim opened elsewhere.
             local name = vim.api.nvim_buf_get_name(0)
-            local cwd = name ~= '' and vim.fs.dirname(name) or nil
+            local cwd = directory or (name ~= '' and vim.fs.dirname(name) or nil)
             if not cwd or vim.fn.isdirectory(cwd) == 0 then cwd = vim.fn.getcwd() end
             if vim.fn.executable('rustup') == 1 then
               local result = vim.system({ 'rustup', 'which', 'rust-analyzer' },
@@ -647,6 +652,27 @@ for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY
   end, { desc = 'Paste terminal register ' .. register })
 end
 
+-- Delete and change preserve copied text unless a register is explicit.
+for _, key in ipairs({ 'd', 'D', 'c', 'C', 'x' }) do
+  map({ 'n', 'x' }, key, function()
+    return vim.v.register == '"' and '"_' .. key or key
+  end, { expr = true })
+end
+map('n', 'X', 'dd', { desc = 'Cut line' })
+map('x', 'X', 'd', { desc = 'Cut selection' })
+map('x', 'p', 'P', { desc = 'Paste over selection without replacing copy' })
+
+-- Enter continues comments; Normal-mode o/O open an ordinary new line.
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('UserCommentContinuation', { clear = true }),
+  callback = function(event)
+    local options = vim.bo[event.buf]
+    if options.buftype ~= '' then return end
+    local flags = options.formatoptions:gsub('o', '')
+    options.formatoptions = flags:find('r', 1, true) and flags or flags .. 'r'
+  end,
+})
+
 -- Clipboard, saving, and file navigation.
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
@@ -658,6 +684,7 @@ map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
 map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
+map('n', '<leader>bd', function() require('workflows').close_file() end, { desc = 'Close file, keep splits' })
 map('n', '<leader>fw', function() require('workspace_symbols').search() end, { desc = 'Find workspace symbols' })
 map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
@@ -764,3 +791,4 @@ vim.api.nvim_create_autocmd('BufWipeout', {
 require('workflows').setup()
 require('workspace_symbols').setup()
 require('lsp_edit_guard').setup()
+require('rust_project').setup()
