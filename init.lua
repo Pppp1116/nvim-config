@@ -384,7 +384,7 @@ require('lazy').setup({
           window = { max_width = 60, max_height = 12, border = 'rounded' } },
         ghost_text = { enabled = false },
       },
-      signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8 } },
+      signature = { enabled = true, window = { border = 'rounded', max_width = 60, max_height = 8, direction_priority = { 's', 'n' } } },
       cmdline = {
         keymap = { preset = 'inherit', ['<CR>'] = false, ['<A-Up>'] = false, ['<A-Down>'] = false },
         completion = {
