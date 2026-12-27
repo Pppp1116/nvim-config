@@ -320,3 +320,12 @@ uv run --python 3.12 --with msgpack --with pexpect python tests/run.py
 
 Add `--live` to exercise real Rust, C++, Python, Lua and configuration-language servers installed
 on PATH. The runner reports failed assertions even when Neovim exits with zero.
+
+The suite also includes seeded stress tests for navigation history, Unicode
+symbol positions, language-server disconnects, workspace transactions, and
+editing through an attached Neovim UI. To run a longer UI sequence with a
+reproducible seed:
+
+```sh
+uv run --python 3.12 --with msgpack python tests/stress_ui.py --seed 100 --steps 500
+```

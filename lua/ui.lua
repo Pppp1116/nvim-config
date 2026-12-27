@@ -1,4 +1,5 @@
 local M = {}
+local literal_paths = require('literal_paths')
 
 local paths = {}
 local context_clients = {}
@@ -42,7 +43,7 @@ local function display_path(win, buf, name)
   local root
   if cached and cached.name == name then root = cached.root end
   if root == nil then root = vim.fs.root(name, '.git') or false end
-  local relative = vim.fs.relpath(root or cwd, name)
+  local relative = literal_paths.relative(root or cwd, name)
   local path = relative or vim.fn.fnamemodify(name, ':t')
   paths[buf] = { name = name, path = path, cwd = cwd, root = root }
   return path
@@ -125,9 +126,9 @@ local function oil_path(win, buf)
   local dir = require('oil').get_current_dir(buf)
   local path = name
   if dir then
-    dir = vim.fs.normalize(dir)
+    dir = literal_paths.normalize(dir)
     local base = vim.fs.root(dir, '.git') or cwd
-    local relative = vim.fs.relpath(base, dir)
+    local relative = literal_paths.relative(base, dir)
     if relative then
       local root = vim.fn.fnamemodify(base, ':t')
       path = (root ~= '' and root .. '/' or '/') .. (relative == '.' and '' or relative)

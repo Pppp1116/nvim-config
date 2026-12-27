@@ -21,6 +21,35 @@ function M.unload_failed_hidden(buf)
   return false
 end
 
+-- A directory rename/delete can affect files opened by another editor even
+-- when they have no buffer in this session. Check the configured swap store.
+function M.foreign_resource_swap(path, recursive)
+  local paths = require('literal_paths')
+  path = paths.normalize(path)
+  local real_path = vim.uv.fs_realpath(path) or path
+  local directory = vim.fn.stdpath('state') .. '/swap'
+  if not vim.uv.fs_stat(directory) then return end
+  local own_swaps = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      local name = vim.fn.swapname(buf)
+      if name ~= '' then own_swaps[paths.normalize(name)] = true end
+    end
+  end
+  for entry in vim.fs.dir(directory) do
+    local swap = directory .. '/' .. entry
+    local ok, info = pcall(vim.fn.swapinfo, swap)
+    if ok and not info.error and type(info.fname) == 'string' and info.fname ~= ''
+      and not own_swaps[paths.normalize(swap)] then
+      local name = paths.normalize(vim.fn.fnamemodify(info.fname, ':p'))
+      name = vim.uv.fs_realpath(name) or name
+      if name == real_path or (recursive and paths.relative(real_path, name)) then
+        return name
+      end
+    end
+  end
+end
+
 function M.setup()
   local group = vim.api.nvim_create_augroup('UserSwapConflict', { clear = true })
   vim.api.nvim_create_autocmd('SwapExists', {

@@ -1,4 +1,5 @@
 local M = {}
+local literal_paths = require('literal_paths')
 local terminal_cwd
 
 local function current_list()
@@ -132,9 +133,11 @@ local function source_location(text)
   text = text:gsub('^thread%s+.-%s+panicked at%s+', '')
   local path, line, column = text:match('^(.-)|(%d+)%s+col%s+(%d+)|')
   if not path then path, line, column = text:match('^(.-)|(%d+)|%s*(%d+)') end
-  if not path then path, line, column = text:match('^(.-):(%d+):(%d+)') end
+  if not path then path, line, column = text:match('^(.-):(%d+):(%d+)%f[%s:%z,%)%]]') end
   if not path then path, line = text:match('^(.-)|(%d+)|') end
-  if not path then path, line = text:match('^(.-):(%d+)') end
+  if not path then path, line = text:match('^(.-):(%d+)%f[%s%z,%)%]]') end
+  if not path then path, line = text:match('^(.-):(%d+):[^%d]') end
+  if not path then path, line = text:match('^(.-):(%d+):$') end
   if not path then return end
   path = vim.trim(path)
   if (path:sub(1, 1) == '"' and path:sub(-1) == '"')
@@ -269,7 +272,7 @@ function M.jump_to_compiler_location(reuse_source_window)
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
   end
-  local wanted = vim.fs.normalize(vim.fn.fnamemodify(filename, ':p'))
+  local wanted = literal_paths.normalize(filename)
   if reuse_source_window then
     -- Resolve the source before leaving the terminal (its cwd can differ).
     local api = vim.api
@@ -281,7 +284,7 @@ function M.jump_to_compiler_location(reuse_source_window)
       local name = api.nvim_buf_get_name(buf)
       if win ~= current and api.nvim_win_get_config(win).relative == ''
           and vim.bo[buf].buftype == '' and vim.bo[buf].filetype ~= 'oil' and name ~= '' then
-        if vim.fs.normalize(name) == wanted then
+        if literal_paths.normalize(name) == wanted then
           target = win
           break
         end
@@ -310,7 +313,7 @@ function M.jump_to_compiler_location(reuse_source_window)
       for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
         if editor_window(win) then
           fallback = fallback or win
-          if vim.fs.normalize(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))) == wanted then
+          if literal_paths.normalize(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))) == wanted then
             target = win
             break
           end
@@ -322,7 +325,7 @@ function M.jump_to_compiler_location(reuse_source_window)
   end
   -- Reuse a loaded buffer, including a named file that has never been saved.
   -- Re-editing an already visible modified file throws E37 or reloads disk.
-  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
+  if literal_paths.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
     local ok, err = pcall(function()
       if loaded_source(target_buf) then
         vim.api.nvim_win_set_buf(0, target_buf)
@@ -335,7 +338,7 @@ function M.jump_to_compiler_location(reuse_source_window)
       -- A declined swap conflict is a normal cancellation. If Neovim opened
       -- the requested buffer anyway, finish the jump without a Lua traceback.
     end
-    if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
+    if literal_paths.normalize(vim.api.nvim_buf_get_name(0)) ~= wanted or not vim.api.nvim_buf_is_loaded(0) then
       if (reuse_source_window or list) and vim.api.nvim_win_is_valid(origin_win) then
         vim.api.nvim_set_current_win(origin_win)
       end

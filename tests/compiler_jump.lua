@@ -44,6 +44,17 @@ local ok, err = xpcall(function()
     assert(live_job > 0, 'could not start live terminal fixture')
     jump_from_terminal('error: test diagnostic')
   end
+  -- Compiler diagnostics may contain literal environment-variable syntax,
+  -- spaces, and colon-number sequences inside the filename itself.
+  vim.cmd.enew()
+  local relative = 'src/$HOME colon:3:7.c'
+  expected = nested .. '/' .. relative
+  vim.fn.writefile({ '/* right */', 'int nested;' }, expected)
+  local heading = relative .. ':2:5: error: fixture'
+  local special = vim.fn.jobstart({ 'sh', '-c', 'printf "%s\\n" "$1"', 'sh', heading },
+    { term = true, cwd = nested })
+  assert(special > 0 and vim.fn.jobwait({ special }, 2000)[1] == 0)
+  jump_from_terminal(heading)
 end, debug.traceback)
 if live_job and live_job > 0 then vim.fn.jobstop(live_job) end
 

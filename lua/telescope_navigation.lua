@@ -24,13 +24,22 @@ function M.setup()
     return
   end
   local state = require('telescope.actions.state')
+  local global_state = require('telescope.state')
+  -- The upstream selection is global and can outlive a closed picker.
+  -- A new prompt must never open the previous picker's result.
+  api.nvim_create_autocmd('User', {
+    group = api.nvim_create_augroup('UserTelescopeNavigation', { clear = true }),
+    pattern = 'TelescopeFindPre',
+    callback = function() global_state.set_global_key('selected_entry', nil) end,
+  })
   -- Keep Telescope's selection, history, split and tag-stack behavior. Its
   -- file edit currently treats quickfix-style byte columns as zero-based,
   -- and may move the origin cursor even when opening the selection fails.
   action._func.edit = function(prompt, command)
-    local entry = state.get_selected_entry()
-    if not entry then return edit(prompt, command) end
     local picker = state.get_current_picker(prompt)
+    if not picker then return end
+    local entry = state.get_selected_entry()
+    if not entry or not picker.manager or not picker.manager:find_entry(entry) then return end
     local win = picker.original_win_id
     if not api.nvim_win_is_valid(win) then return edit(prompt, command) end
     local origin = api.nvim_win_get_buf(win)

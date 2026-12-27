@@ -50,12 +50,19 @@ with tempfile.TemporaryDirectory(prefix="nvim-rename-swap-") as directory:
     source, target = root / "source.txt", root / "conflict.txt"
     source.write_text("original\n")
     target.write_text("original\n")
+    nested = root / "dir$HOME" / "nested.txt"
+    nested.parent.mkdir()
+    nested.write_text("original\n")
     env = dict(os.environ, XDG_STATE_HOME=directory, XDG_CACHE_HOME=directory, TERM="xterm-256color")
     owner = pexpect.spawn("nvim", ["-i", "NONE", str(target)], env=env, encoding="utf-8", timeout=10)
     try:
         # Keep a genuine dirty swap owned by another live process.
         time.sleep(0.7)
         owner.send(":call setline(1,'unsaved') | preserve\r")
+        time.sleep(0.5)
+        # The owner also holds an unopened-in-guest dirty descendant of a
+        # directory that a later workspace resource operation targets.
+        owner.send(":hide edit " + str(nested).replace("$", "\\$") + " | call setline(1,'unsaved nested') | preserve\r")
         time.sleep(0.5)
         script = root / "rename.lua"
         script.write_text("""
@@ -111,6 +118,20 @@ mixed[#mixed+1] = {kind='create',uri=vim.uri.from_fname(new_path)}
 local mixed_ok, mixed_reason = pcall(vim.lsp.util.apply_workspace_edit, {documentChanges=mixed}, client.offset_encoding)
 assert(not mixed_ok and tostring(mixed_reason):find('Swap conflict',1,true))
 assert(original_source() and vim.fn.filereadable(new_path) == 0)
+
+-- A recursive directory operation has to check swaps even for descendants
+-- that this guest has never loaded.
+local nested_dir = root .. '/dir$HOME'
+local nested_file = nested_dir .. '/nested.txt'
+assert(vim.fn.bufnr(nested_file) < 0)
+for _, operation in ipairs({
+  {kind='delete',uri=vim.uri.from_fname(nested_dir), options={recursive=true}},
+  {kind='rename',oldUri=vim.uri.from_fname(nested_dir),newUri=vim.uri.from_fname(root .. '/renamed')},
+}) do
+  local ok, err = pcall(vim.lsp.util.apply_workspace_edit, {documentChanges={operation}}, client.offset_encoding)
+  assert(not ok and tostring(err):find('Swap conflict',1,true), tostring(err))
+  assert(vim.fn.readfile(nested_file)[1] == 'original')
+end
 
 -- Once the user explicitly chooses disk, retry the same rename successfully.
 -- This test-owned swap is dirty; only the disposable guest makes this choice.

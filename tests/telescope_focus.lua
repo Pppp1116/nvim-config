@@ -90,6 +90,7 @@ local function run()
   vim.cmd.colorscheme('default')
   vim.cmd.colorscheme('catppuccin')
   check_highlights()
+  local previous_entry
   for _, size in ipairs({ {160, 48, 'horizontal'}, {80, 48, 'vertical'} }) do
     vim.o.columns, vim.o.lines = size[1], size[2]
     local buf = open(' ff')
@@ -108,11 +109,19 @@ local function run()
     end, 'file preview did not load')
     local preview = api.nvim_win_get_buf(picker.preview_win)
     assert(not vim.bo[preview].swapfile, 'search preview unexpectedly creates a swap')
+    previous_entry = state.get_selected_entry()
     close(buf)
     assert(vim.deep_equal(swap_files(), swaps), 'file preview created persistent swap')
   end
   vim.o.columns, vim.o.lines = 160, 48
   local grep = open(' fg')
+  assert(not state.get_selected_entry(), 'new grep inherited the previous file picker selection')
+  -- An Enter before the new picker has results must not open a stale global
+  -- entry, even if a delayed callback repopulates it.
+  require('telescope.state').set_global_key('selected_entry', previous_entry)
+  actions.select_default(grep)
+  assert(vim.api.nvim_get_current_buf() == grep, 'stale selection opened a file')
+  require('telescope.state').set_global_key('selected_entry', nil)
   api.nvim_input('needle')
   wait_for(function() return state.get_selected_entry() ~= nil end, 'grep has no matches')
   local entry = state.get_selected_entry()
