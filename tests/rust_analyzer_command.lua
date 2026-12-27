@@ -34,6 +34,20 @@ local ok, err = xpcall(function()
   has_component = false
   assert(vim.deep_equal(cmd(), { 'rust-analyzer' }))
   assert(launches == 2 and warned)
+
+  -- Workspace symbols should include functions and other non-type symbols,
+  -- and project-specific settings should still override individual fields.
+  local server = vim.g.rustaceanvim.server
+  local defaults = server.default_settings
+  local function search(settings) return settings['rust-analyzer'].workspace.symbol.search end
+  assert(search(defaults).kind == 'all_symbols' and search(defaults).limit == 512)
+  assert(vim.deep_equal(server.settings(root, defaults), defaults))
+  vim.fn.writefile({ vim.json.encode({
+    ['rust-analyzer'] = { workspace = { symbol = { search = { limit = 64 } } } },
+  }) }, root .. '/rust-analyzer.json')
+  local overrides = search(server.settings(root, defaults))
+  assert(overrides.kind == 'all_symbols' and overrides.limit == 64)
+  assert(search(defaults).limit == 512, 'project override mutated defaults')
 end, debug.traceback)
 vim.fn.executable, vim.system, vim.notify = executable, system, notify
 vim.fn.delete(root, 'rf')
@@ -41,5 +55,5 @@ if not ok then
   vim.api.nvim_err_writeln(err)
   vim.cmd.cquit()
 end
-print('Rust Analyzer command selection passed')
+print('Rust Analyzer command selection and workspace symbol settings passed')
 vim.cmd('qa!')

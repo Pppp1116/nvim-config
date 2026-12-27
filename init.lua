@@ -455,6 +455,7 @@ require('lazy').setup({
           default_settings = { ['rust-analyzer'] = {
             cargo = { buildScripts = { enable = true } },
             procMacro = { enable = true },
+            workspace = { symbol = { search = { kind = 'all_symbols', limit = 512 } } },
             diagnostics = { enable = true, experimental = { enable = false } },
             inlayHints = { closingBraceHints = { enable = false } },
             completion = {

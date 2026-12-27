@@ -223,6 +223,8 @@ Rustaceanvim manages the single Rust language server, with `cargo check` on save
 build scripts, procedural macros, auto-import/snippet completion,
 macro expansion and error explanations. Rust-src is installed for standard-library
 navigation. Cargo uses normal default features rather than forcing all features.
+Rust workspace symbol search (Space fw) includes functions and other symbol
+kinds, with up to 512 results per request.
 Per-project `rust-analyzer.json` settings can override the defaults. For example:
 `{"rust-analyzer":{"cargo":{"features":["your-feature"]}}}`.
 Use `:RustAnalyzer restart` after changing toolchains and `:RustLsp` for Rust tools.
