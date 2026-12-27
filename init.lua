@@ -345,6 +345,12 @@ require('lazy').setup({
   {
     'saghen/blink.cmp',
     version = '1.*',
+    config = function(_, opts)
+      require('blink.cmp').setup(opts)
+      -- Record accepted completions across sessions until explicitly disabled.
+      local record_completions = true
+      if record_completions then require('customcomplete.logger') end
+    end,
     opts = {
       keymap = {
         preset = 'default',
