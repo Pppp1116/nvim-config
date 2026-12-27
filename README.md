@@ -25,6 +25,10 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
+| d / D / c / C / x | Delete or change without replacing your unnamed register; an explicit named register still works |
+| X | Cut the current line in Normal mode, or the selection in Visual mode |
+| p (Visual mode) | Paste over a selection without overwriting the copied text |
+| Space bd | Close the current unmodified ordinary buffer, keeping its splits |
 | gd / grr / K | Open web link or go to definition / references / documentation |
 | Ctrl+O | Go back through file switches and definition jumps |
 | Tab (Normal mode) | Go forward through file switches and definition jumps |
@@ -54,7 +58,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
 | Home | Go to the first non-whitespace character in the current line |
 | Backspace (Insert mode) | Delete the preceding character without deleting its matching closer |
-| Enter | Insert an indented newline (including paired delimiters), never accept a suggestion |
+| Enter | Insert an indented newline (including paired delimiters), continue comments, never accept a suggestion |
+| o / O | Open a line below / above without continuing a comment |
 | Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
