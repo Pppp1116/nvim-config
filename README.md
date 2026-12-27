@@ -19,6 +19,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | `jk` (Oil) | Review and save pending filesystem edits |
 | Space ff | Find files by name |
 | Space fg / fb | Search project / switch buffers |
+| Space f. | Resume the previous Telescope search |
 | ]b / [b | Next / previous listed buffer |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
@@ -158,6 +159,8 @@ prompt. Use `"` for the unnamed register or `+` / `*` to explicitly paste from
 the system clipboard. Register paste joins multiple lines with spaces and
 omits trailing line breaks, so the shell waits for you to press Enter.
 Ctrl+R and subsequent search characters reach the terminal without a register-mapping delay.
+
+Ordinary files reopen at their last cursor position. Yanks briefly highlight the copied text.
 
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,

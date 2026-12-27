@@ -31,14 +31,31 @@ local function run()
   wait_for(function()
     return state.get_selected_entry() and state.get_selected_entry().value == initial
   end, 'Up did not return to the original item')
+  -- Resume via the actual mapping and preserve both query and selected result.
+  api.nvim_input('i')
+  wait_for(function() return state.get_current_line() == 'i' end, 'query was not typed')
+  wait_for(function() return state.get_selected_entry() ~= nil end, 'filtered picker did not populate')
+  local before = state.get_selected_entry().value
+  api.nvim_input('<Down>')
+  wait_for(function() return state.get_selected_entry() and state.get_selected_entry().value ~= before end,
+    'filtered picker did not select another result')
+  local chosen = state.get_selected_entry().value
   actions.close(buf)
+  wait_for(function() return vim.bo.filetype ~= 'TelescopePrompt' end, 'picker did not close')
+  api.nvim_input('<Esc> f.')
+  wait_for(function() return vim.bo.filetype == 'TelescopePrompt' end, 'resume mapping did not reopen picker')
+  wait_for(function()
+    return state.get_current_line() == 'i' and state.get_selected_entry()
+      and state.get_selected_entry().value == chosen
+  end, 'resume did not restore query and selected result')
+  actions.close(api.nvim_get_current_buf())
 end
 local test = coroutine.create(run)
 local function step()
   local ok, err = coroutine.resume(test)
   if not ok then api.nvim_err_writeln(debug.traceback(test, err)); vim.cmd.cquit() end
   if coroutine.status(test) == 'dead' then
-    print('Telescope arrows select results without Ctrl+J/K mappings')
+    print('Telescope arrows and search resume preserve picker navigation')
     vim.cmd('qa!')
   else
     vim.defer_fn(step, 20)

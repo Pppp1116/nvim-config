@@ -54,6 +54,30 @@ vim.api.nvim_create_autocmd('VimEnter', {
     end
   end,
 })
+local editing_feedback = vim.api.nvim_create_augroup('UserEditingFeedback', { clear = true })
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = editing_feedback,
+  desc = 'Briefly highlight yanked text',
+  callback = function() (vim.hl.hl_op or vim.hl.on_yank)() end,
+})
+vim.api.nvim_create_autocmd('BufReadPost', {
+  group = editing_feedback,
+  desc = 'Restore the last cursor position in ordinary files',
+  callback = function(args)
+    local buf = args.buf
+    -- Do not reposition a hidden load, transient window, or special buffer.
+    if buf ~= vim.api.nvim_get_current_buf() or vim.fn.win_gettype() ~= ''
+      or vim.bo[buf].buftype ~= '' then return end
+    local ft = vim.bo[buf].filetype
+    if ft == '' then ft = vim.filetype.match({ buf = buf }) end
+    if ft == 'gitcommit' or ft == 'gitrebase' or ft == 'oil' then return end
+    local pos = vim.api.nvim_buf_get_mark(buf, '"')
+    if pos[1] > 0 and pos[1] <= vim.api.nvim_buf_line_count(buf) then
+      -- Explicit :edit +line and location jumps set their target after BufReadPost.
+      pcall(vim.api.nvim_win_set_cursor, 0, pos)
+    end
+  end,
+})
 -- Neovim's built-in detection currently assigns .ll to Lifelines.
 vim.filetype.add({ extension = { ll = 'llvm' } })
 vim.opt.shell = '/bin/sh'
@@ -605,6 +629,7 @@ map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
 map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
+map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })
