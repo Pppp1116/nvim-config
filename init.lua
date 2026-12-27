@@ -495,7 +495,7 @@ require('lazy').setup({
       vim.lsp.enable('lua_ls')
       -- Use system-installed language servers; keep the same Blink completion
       -- capabilities and native LSP mappings without another plugin manager.
-      for _, server in ipairs({ 'bashls', 'fish_lsp', 'jsonls', 'taplo', 'yamlls' }) do
+      for _, server in ipairs({ 'bashls', 'fish_lsp', 'jsonls', 'tombi', 'yamlls' }) do
         vim.lsp.config(server, { capabilities = require('blink.cmp').get_lsp_capabilities() })
         vim.lsp.enable(server)
       end

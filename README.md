@@ -255,12 +255,12 @@ languages. Install these external servers on PATH (no automatic downloads):
 | Bash | `bash-language-server` |
 | Fish | `fish-lsp` |
 | JSON/JSONC | `vscode-json-language-server` |
-| TOML | `taplo` (with LSP support) |
+| TOML | `tombi` |
 | YAML | `yaml-language-server` |
 
 With Node/npm installed, `npm install -g bash-language-server fish-lsp vscode-langservers-extracted yaml-language-server`.
-For TOML, install the Taplo CLI with LSP support (for example
-`cargo install --locked --features lsp taplo-cli`).
+For TOML, install [Tombi](https://github.com/tombi-toml/tombi) (for example
+`uv tool install tombi`), and ensure its executable is on PATH.
 Tree-sitter highlighting falls back to native syntax if a parser is missing.
 
 ## Setup
