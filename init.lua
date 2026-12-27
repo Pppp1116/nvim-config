@@ -295,8 +295,9 @@ require('lazy').setup({
   -- Project search and file browsing.
   {
     'nvim-telescope/telescope.nvim',
-    dependencies = { 'nvim-lua/plenary.nvim' },
+    dependencies = { 'nvim-lua/plenary.nvim', { 'nvim-mini/mini.icons', opts = {} } },
     opts = function()
+      require('mini.icons').mock_nvim_web_devicons()
       local mappings = {
         ['<C-j>'] = false,
         ['<C-k>'] = false,
@@ -306,7 +307,20 @@ require('lazy').setup({
         ['<esc>'] = 'close',
         ['<CR>'] = 'select_default',
       }
-      return { defaults = { mappings = { i = mappings, n = mappings } } }
+      return {
+        defaults = {
+          mappings = { i = mappings, n = mappings },
+          path_display = { 'filename_first' },
+          sorting_strategy = 'ascending',
+          layout_strategy = 'flex',
+          layout_config = {
+            width = 0.92, height = 0.85,
+            horizontal = { prompt_position = 'top' },
+            vertical = { prompt_position = 'top' },
+          },
+        },
+        pickers = { live_grep = { disable_coordinates = true } },
+      }
     end,
   },
   {
@@ -636,6 +650,7 @@ map('n', '<leader><space>', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
 map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
+map('n', '<leader>fw', function() require('workspace_symbols').search() end, { desc = 'Find workspace symbols' })
 map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
@@ -706,7 +721,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', function() navigation.definition(vim.lsp.buf.type_definition) end, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')
-    bind('<leader>fw', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', 'Find workspace symbols')
     bind('K', function() vim.lsp.buf.hover({ focus = false }) end, 'Documentation')
     bind('<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
     if (not client or client.name ~= 'rust-analyzer')

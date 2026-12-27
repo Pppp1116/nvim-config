@@ -11,7 +11,7 @@ end
 
 local global = {
   cf = 'Format and save file', xd = 'Show diagnostic', xq = 'List diagnostics',
-  xt = 'Toggle all diagnostics',
+  xt = 'Toggle all diagnostics', fw = 'Find workspace symbols',
   v = 'Split vertically', s = 'Split horizontally', q = 'Close current window', ['='] = 'Equalize split sizes',
 }
 for key, description in pairs(global) do
@@ -88,7 +88,7 @@ local function attach_client(name)
 end
 
 local generic = attach_client('lua_ls')
-for key, description in pairs({ fs = 'Find document symbols', fw = 'Find workspace symbols',
+for key, description in pairs({ fs = 'Find document symbols',
   rn = 'Rename symbol', ra = 'Code action', uh = 'Toggle type hints' }) do
   check(mapping(key, generic) and mapping(key, generic).desc == description,
     'missing generic LSP mapping: Space ' .. key)

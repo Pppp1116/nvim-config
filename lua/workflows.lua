@@ -43,6 +43,12 @@ local function current_path()
   return name ~= '' and vim.fs.dirname(name) or vim.fn.getcwd()
 end
 
+-- Use the same directory context for workspace searches and source jumps.
+function M.current_directory()
+  local path = current_path()
+  return vim.fn.isdirectory(path) == 1 and path or nil
+end
+
 -- Resolve relative diagnostic paths in non-Git compiler projects.
 local function root_for_path(start)
   return vim.fs.root(start, { { 'Cargo.toml', 'CMakeLists.txt', 'Makefile' } }) or start

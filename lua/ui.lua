@@ -200,6 +200,10 @@ local function highlights()
   vim.api.nvim_set_hl(0, 'LspInlayHint', hint)
 
   if vim.g.colors_name == 'catppuccin-mocha' then
+    -- Search matches share the Focus keyword color; directory context is quiet.
+    vim.api.nvim_set_hl(0, 'TelescopeMatching', { fg = '#9cace7' })
+    vim.api.nvim_set_hl(0, 'TelescopeResultsComment', { fg = palette.overlay1 })
+
     -- Keep diagnostic messages visible without tinted blocks or italics.
     local diagnostic_colors = { Error = palette.red, Warn = '#d4b68a',
       Info = palette.sky, Hint = palette.overlay1 }
