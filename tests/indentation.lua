@@ -77,10 +77,8 @@ local function run()
     wait_for(function() return vim.fn.mode() == 'i' end, 'did not enter Insert mode')
     assert(cmp.show({ providers = { 'buffer' } }))
     wait_for(cmp.is_visible, 'completion did not open')
-    if key == '<CR>' then
-      assert(cmp.select_next())
-      wait_for(cmp.get_selected_item, 'completion was not selected')
-    end
+    wait_for(function() return cmp.get_selected_item_idx() == 1 end, 'first completion was not preselected')
+    eq('alph', api.nvim_get_current_line())
     api.nvim_input(key)
     if key == '<CR>' then
       wait_for(function() return api.nvim_buf_line_count(0) == 3 end, 'Enter did not insert a newline')
@@ -92,6 +90,37 @@ local function run()
     wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
   end
 
+  -- Arrows select a different item without previewing it, and Tab accepts that item.
+  set({ 'alphabet', 'alphanumeric', '' }, 3)
+  api.nvim_input('ialph')
+  wait_for(function() return vim.fn.mode() == 'i' and api.nvim_get_current_line() == 'alph' end,
+    'did not type the completion prefix')
+  wait_for(function() return cmp.is_visible() and #cmp.get_items() >= 2 and cmp.get_selected_item_idx() == 1 end,
+    'first of multiple completions was not preselected')
+  eq('alph', api.nvim_get_current_line())
+  api.nvim_input('<Down>')
+  wait_for(function() return cmp.get_selected_item_idx() == 2 end, 'Down did not select the second item')
+  eq('alph', api.nvim_get_current_line())
+  local second = cmp.get_selected_item().label
+  api.nvim_input('<Tab>')
+  wait_for(function() return api.nvim_get_current_line() == second end, 'Tab did not accept the second item')
+  api.nvim_input('<Esc>')
+  wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
+
+  -- The command-line menu should also highlight what Tab accepts, without
+  -- changing the command until it is explicitly accepted.
+  vim.api.nvim_create_user_command('PreselectAlpha', function() end, {})
+  vim.api.nvim_create_user_command('PreselectBeta', function() end, {})
+  api.nvim_input(':Preselect')
+  wait_for(function() return cmp.is_visible() and #cmp.get_items() >= 2 and cmp.get_selected_item_idx() == 1 end,
+    'command-line completion was not preselected')
+  eq('Preselect', vim.fn.getcmdline())
+  local command = cmp.get_selected_item().label
+  api.nvim_input('<Tab>')
+  wait_for(function() return vim.fn.getcmdline() == command end, 'command-line Tab did not accept the selected item')
+  api.nvim_input('<Esc>')
+  wait_for(function() return vim.fn.mode() == 'n' end, 'did not leave the command line')
+
   -- Alt+Up/Down must bypass completion selection without modifying text.
   for _, motion in ipairs({ { '<A-Up>', 1 }, { '<A-Down>', 3 } }) do
     set({ 'alphabet', 'alph', 'below' }, 2)
@@ -99,8 +128,7 @@ local function run()
     wait_for(function() return vim.fn.mode() == 'i' end, 'did not enter Insert mode')
     assert(cmp.show({ providers = { 'buffer' } }))
     wait_for(cmp.is_visible, 'completion did not open')
-    api.nvim_input('<Down>')
-    wait_for(cmp.get_selected_item, 'Down did not select a completion')
+    wait_for(function() return cmp.get_selected_item_idx() == 1 end, 'first completion was not preselected')
     api.nvim_input(motion[1])
     wait_for(function() return api.nvim_win_get_cursor(0)[1] == motion[2] and not cmp.is_visible() end,
       motion[1] .. ' did not close completion and move the cursor')
@@ -119,15 +147,28 @@ local function run()
   api.nvim_input('<Esc>')
   wait_for(function() return vim.fn.mode() == 'n' end, 'did not return to Normal mode')
 
-  set({ '' }, 1)
-  api.nvim_input('i<Cmd>lua vim.snippet.expand("${1:placeholder}\\n${2:next}$0")<CR>')
-  wait_for(function() return vim.fn.mode() == 's' end, 'snippet did not select its first placeholder')
-  api.nvim_input('<BS>')
-  wait_for(function() return vim.fn.mode() == 'i' and api.nvim_get_current_line() == '' end,
-    'did not clear the first placeholder')
-  api.nvim_input('<Tab>')
-  wait_for(function() return vim.fn.mode() == 's' and api.nvim_get_current_line() == 'next' end,
-    'Tab did not advance from a blank snippet placeholder')
+  -- Keep snippet traversal ahead of automatic completion in active tabstops.
+  for _, prefix in ipairs({ '', 'alph' }) do
+    set({ 'alphabet', '' }, 2)
+    api.nvim_input('i<Cmd>lua vim.snippet.expand("${1:placeholder}\\n${2:next}$0")<CR>')
+    wait_for(function() return vim.fn.mode() == 's' end, 'snippet did not select its first placeholder')
+    api.nvim_input('<BS>')
+    wait_for(function() return vim.fn.mode() == 'i' and api.nvim_get_current_line() == '' end,
+      'did not clear the first placeholder')
+    if prefix ~= '' then
+      api.nvim_input(prefix)
+      wait_for(function() return api.nvim_get_current_line() == prefix end, 'did not type prefix in the placeholder')
+      if not cmp.is_visible() then cmp.show({ providers = { 'buffer' } }) end
+      wait_for(cmp.is_visible, 'completion did not open inside snippet')
+      assert(cmp.get_selected_item_idx() == nil, 'completion was preselected inside active snippet')
+      eq(prefix, api.nvim_get_current_line())
+    end
+    api.nvim_input('<Tab>')
+    wait_for(function() return vim.fn.mode() == 's' and api.nvim_get_current_line() == 'next' end,
+      'Tab did not advance to the next snippet placeholder')
+    api.nvim_input('<Esc>')
+    wait_for(function() return vim.fn.mode() == 'n' end, 'did not leave the snippet')
+  end
 end
 
 local test = coroutine.create(run)

@@ -165,9 +165,11 @@ The source column distinguishes LSP suggestions from paths or buffer words.
 `Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
 highlight, and the statusline shows `SELECT` while a placeholder is selected.
 Backspace clears the selected placeholder and keeps you in Insert mode. Tab
-accepts a selected suggestion or advances an active snippet. Outside a snippet,
-Tab accepts the first visible suggestion when none is selected. Shift+Tab goes
-back a placeholder. With no completion or snippet action, Tab moves through
+accepts the highlighted suggestion or advances an active snippet. The first
+completion is highlighted automatically in Insert mode and the command line,
+without inserting text. Inside a snippet, select a suggestion explicitly if you
+want to accept it instead of advancing the placeholder. Shift+Tab goes back a
+placeholder. With no completion or snippet action, Tab moves through
 leading whitespace to the first character of code or reindents a blank line
 using the buffer's indentation settings. Tab inserts normally after reaching
 the code. Use Ctrl+T and Ctrl+D to adjust indentation by hand. Right moves the

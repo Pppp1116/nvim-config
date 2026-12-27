@@ -363,7 +363,11 @@ require('lazy').setup({
         -- Auto-import edits arrive during completionItem/resolve. Allow busy
         -- workspaces more than Blink's default 100 ms to return those edits.
         accept = { resolve_timeout_ms = 1000 },
-        list = { max_items = 80, selection = { preselect = false, auto_insert = false } },
+        list = { max_items = 80, selection = {
+          -- Highlight what Tab will accept, unless Tab should advance a snippet.
+          preselect = function() return not require('blink.cmp').snippet_active({ direction = 1 }) end,
+          auto_insert = false,
+        } },
         menu = { min_width = 16, max_height = 8, border = 'rounded',
           draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'source_name' } },
             components = { label = { width = { max = 36 } }, kind = { width = { max = 10 } },
@@ -376,7 +380,7 @@ require('lazy').setup({
       cmdline = {
         keymap = { preset = 'inherit', ['<CR>'] = false, ['<A-Up>'] = false, ['<A-Down>'] = false },
         completion = {
-          list = { selection = { preselect = false, auto_insert = false } },
+          list = { selection = { preselect = true, auto_insert = false } },
           menu = { auto_show = true },
           ghost_text = { enabled = false },
         },
