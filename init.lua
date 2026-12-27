@@ -509,6 +509,11 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+map({ 'n', 'x', 'o' }, '<Home>', '^', { desc = 'Go to first non-whitespace character' })
+map('i', '<Home>', function()
+  if vim.bo.buftype ~= '' then return '<Home>' end
+  return '<Cmd>normal! ^<CR>'
+end, { expr = true, desc = 'Go to first non-whitespace character' })
 map('x', '<', '<gv', { desc = 'Shift selection left and reselect' })
 map('x', '>', '>gv', { desc = 'Shift selection right and reselect' })
 require('mode_colors').setup()
