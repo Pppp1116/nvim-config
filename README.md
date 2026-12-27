@@ -227,15 +227,21 @@ Rustaceanvim manages the single Rust language server, with `cargo check` on save
 build scripts, procedural macros, auto-import/snippet completion,
 macro expansion and error explanations. Rust-src is installed for standard-library
 navigation. Cargo uses normal default features rather than forcing all features.
-Workspace symbol search (Space fw) includes functions and other symbol kinds,
-with up to 512 results per Rust request. It also works from Oil or a terminal
-in the same workspace when an appropriate language server is already attached
-to a source buffer. Otherwise, it asks you to open a source file first.
+Rust Analyzer starts indexing when entering a Rust workspace (Cargo.toml or
+rust-project.json), including from an empty editor, Oil or a terminal with a
+known working directory. It does not open hidden source files or create swap
+files to initialize the server. Opening Rust files attaches them to that same
+workspace client. Workspace symbol search (Space fw) works before opening a
+source file, waits asynchronously for initial indexing, and includes functions
+and other symbol kinds with up to 512 results per Rust request. Other language
+servers still attach normally to their supported source filetypes.
 Telescope shows filenames first, muted directory paths, and icons from MiniIcons;
 its responsive layout keeps the prompt and best matches at the top.
 Per-project `rust-analyzer.json` settings can override the defaults. For example:
 `{"rust-analyzer":{"cargo":{"features":["your-feature"]}}}`.
-Use `:RustAnalyzer restart` after changing toolchains and `:RustLsp` for Rust tools.
+Use native `:lsp restart` from a Rust file to restart its workspace client, and
+`:RustLsp` for Rust tools. Reopen Neovim after changing project toolchains so the
+Rust Analyzer executable is resolved again.
 Rustaceanvim is pinned to version 8 for this Neovim setup.
 
 C and C++ use `clangd` from PATH. External tools are managed outside Neovim.

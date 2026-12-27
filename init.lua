@@ -455,10 +455,11 @@ require('lazy').setup({
       vim.g.rustaceanvim = {
         tools = { code_actions = { ui_select_fallback = true } },
         server = {
-          cmd = function()
-            -- Resolve from the Rust file's directory, even if Neovim was opened elsewhere.
+          auto_attach = function(buf) return require('rust_project').auto_attach(buf) end,
+          cmd = function(directory)
+            -- Resolve from the project or Rust file, even if Neovim opened elsewhere.
             local name = vim.api.nvim_buf_get_name(0)
-            local cwd = name ~= '' and vim.fs.dirname(name) or nil
+            local cwd = directory or (name ~= '' and vim.fs.dirname(name) or nil)
             if not cwd or vim.fn.isdirectory(cwd) == 0 then cwd = vim.fn.getcwd() end
             if vim.fn.executable('rustup') == 1 then
               local result = vim.system({ 'rustup', 'which', 'rust-analyzer' },
@@ -764,3 +765,4 @@ vim.api.nvim_create_autocmd('BufWipeout', {
 require('workflows').setup()
 require('workspace_symbols').setup()
 require('lsp_edit_guard').setup()
+require('rust_project').setup()
