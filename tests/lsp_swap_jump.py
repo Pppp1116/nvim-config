@@ -59,12 +59,12 @@ with tempfile.TemporaryDirectory(prefix="nvim-lsp-swap-") as directory:
         fixture = root / "setup.lua"
         fixture.write_text("""
 local uri = vim.uri_from_fname(%r)
-vim.lsp.buf.definition = function(opts)
+require('navigation_history').request_locations = function(_, _, _, on_list)
   local position = {line=1, character=1}
   local result = { title='Definition', items=vim.lsp.util.locations_to_items({
     { uri=uri, range={start=position, ['end']=position} }
   }, 'utf-16') }
-  vim.schedule(function() opts.on_list(result) end)
+  vim.schedule(function() on_list(result) end)
 end
 vim.api.nvim_exec_autocmds('LspAttach', {
   group='UserLsp', buffer=vim.api.nvim_get_current_buf(), data={client_id=-1}
@@ -81,6 +81,21 @@ vim.api.nvim_exec_autocmds('LspAttach', {
             assert ready.exists() and ready.read_text().strip() == "true", "rust-analyzer did not resolve greet"
         else:
             command(guest, "luafile " + str(fixture))
+        if not live:
+            # Search previews and rejected selections must not load a dirty
+            # target or move the cursor in the source file.
+            command(guest, "call cursor(1,3)")
+            guest.send(" fg")
+            pump(guest, 0.5)
+            guest.send("line two")
+            pump(guest, 0.8)
+            guest.send("\r")
+            guest.expect("Read-Only" if choice == "dirty" else r"\(L\)oad all clean")
+            guest.send("q")
+            pump(guest, 0.8)
+            result = root / "search-cancel"
+            command(guest, f"lua local b=vim.fn.bufnr('{target}'); vim.fn.writefile({{vim.fn.expand('%:p'),tostring(b>0 and vim.api.nvim_buf_is_loaded(b)),tostring(vim.fn.col('.'))}},'{result}')", 1)
+            assert result.read_text().splitlines() == [str(source), "false", "3"], result.read_text()
         for attempt in range(2):
             guest.send("gd")
             guest.expect("Read-Only" if choice == "dirty" else r"\(L\)oad all clean")

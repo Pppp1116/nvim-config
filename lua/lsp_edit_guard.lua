@@ -1,46 +1,95 @@
 local M = {}
 local installed = setmetatable({}, { __mode = 'k' })
 
--- A text-only workspace edit can touch several files. The native handler
+-- A workspace edit can touch several files. The native handler
 -- applies them one at a time; a swap conflict in a later file must not
 -- leave the first few files modified or the failed buffer loaded.
 local function preflight(edit)
   if type(edit) ~= 'table' then return true end
-  local documents = {}
+  local documents, introduced = {}, {}
+  local function add_resource(uri)
+    if introduced[uri] then return end
+    local filename = vim.uri.to_fname(uri)
+    local stat = vim.uv.fs_stat(filename)
+    if stat and stat.type == 'directory' then
+      -- Directory operations can also affect open descendant files.
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        local name = vim.api.nvim_buf_get_name(buf)
+        if name ~= '' and vim.fs.relpath(filename, name) then
+          documents[vim.uri.from_buf(buf)] = 'resource'
+        end
+      end
+    elseif stat or vim.fn.bufnr(filename) > 0 then
+      documents[uri] = 'resource'
+    end
+  end
   if edit.documentChanges then
     for _, change in ipairs(edit.documentChanges) do
-      -- Resource operations may rename or create a later text-edit target.
-      -- Leave their ordered semantics to Neovim rather than preloading
-      -- paths which may not exist yet.
-      if change.kind then return true end
-      if change.textDocument and #change.edits > 0 then documents[change.textDocument.uri] = true end
+      -- Check existing resources and text targets before mutation. Files
+      -- introduced by an earlier operation must be loaded in protocol order.
+      if change.kind == 'rename' then
+        add_resource(change.oldUri)
+        add_resource(change.newUri)
+        introduced[change.newUri] = true
+      elseif change.kind == 'create' then
+        add_resource(change.uri)
+        introduced[change.uri] = true
+      elseif change.kind == 'delete' then
+        add_resource(change.uri)
+      elseif change.kind then
+        return false, 'Unsupported workspace resource operation: ' .. tostring(change.kind)
+      elseif change.textDocument and #change.edits > 0 then
+        local uri = change.textDocument.uri
+        if not introduced[uri] then documents[uri] = documents[uri] or 'text' end
+      end
     end
   else
     for uri, edits in pairs(edit.changes or {}) do
-      if #edits > 0 then documents[uri] = true end
+      if #edits > 0 then documents[uri] = 'text' end
     end
   end
-  local uri_api = vim.uri or { to_buf = vim.uri_to_bufnr, to_fname = vim.uri_to_fname }
-  for uri in pairs(documents) do
+  local uri_api = vim.uri
+  local loaded = {}
+  local function reject(reason)
+    for _, buf in ipairs(loaded) do
+      require('swap_conflict').unload_failed_hidden(buf)
+    end
+    return false, reason
+  end
+  for uri, kind in pairs(documents) do
     local buf = uri_api.to_buf(uri)
     local filename = uri_api.to_fname(uri)
     local was_loaded = vim.api.nvim_buf_is_loaded(buf)
     if not was_loaded then
+      loaded[#loaded + 1] = buf
       local ok, err = pcall(vim.fn.bufload, buf)
       if not ok then
-        require('swap_conflict').unload_failed_hidden(buf)
         if tostring(err):find('E325:', 1, true) then
-          return false, 'Swap conflict in ' .. filename .. '; resolve that file before retrying.'
+          return reject('Swap conflict in ' .. filename .. '; resolve that file before retrying.')
         end
-        return false, 'Could not load ' .. filename .. ': ' .. tostring(err)
+        return reject('Could not load ' .. filename .. ': ' .. tostring(err))
       end
     end
     if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].readonly or not vim.bo[buf].modifiable
-      or (not was_loaded and vim.bo[buf].modified) then
-      return false, 'Cannot safely edit ' .. filename .. '; resolve that buffer before retrying.'
+      or ((kind == 'resource' or not was_loaded) and vim.bo[buf].modified) then
+      return reject('Cannot safely edit ' .. filename .. '; resolve that buffer before retrying.')
     end
   end
   return true
+end
+
+-- Code actions and Rust-specific commands call the utility directly, without
+-- passing through the client's rename/applyEdit handlers. Throw on failure
+-- so a code action's follow-up command cannot run after a rejected edit.
+function M.setup()
+  if M.installed then return end
+  local apply = vim.lsp.util.apply_workspace_edit
+  vim.lsp.util.apply_workspace_edit = function(edit, encoding)
+    local ok, reason = preflight(edit)
+    if not ok then error(reason, 0) end
+    return apply(edit, encoding)
+  end
+  M.installed = true
 end
 
 function M.attach(client)

@@ -84,6 +84,11 @@ vim.opt.shell = '/bin/sh'
 
 -- Use the user's Rust toolchain without changing the login shell.
 vim.env.PATH = vim.fn.expand('~/.cargo/bin') .. ':' .. vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
+-- Prefer isolated, user-installed providers over distribution defaults.
+local python_host = vim.fn.exepath('pynvim-python')
+if python_host ~= '' then vim.g.python3_host_prog = python_host end
+local node_host = vim.fn.exepath('neovim-node-host')
+if node_host ~= '' then vim.g.node_host_prog = node_host end
 
 -- Install lazy.nvim on first launch, then put it on the runtime path.
 local lazy = vim.fn.stdpath('data') .. '/lazy/lazy.nvim'
@@ -103,6 +108,7 @@ require('lazy').setup({
     config = function()
       require('catppuccin').setup({
         flavour = 'mocha',
+        kitty = false, -- Preserve the configured RGB palette exactly.
         color_overrides = { mocha = { base = '#1b1d25' } },
       })
       vim.cmd.colorscheme('catppuccin')
@@ -298,6 +304,7 @@ require('lazy').setup({
     dependencies = { 'nvim-lua/plenary.nvim', { 'nvim-mini/mini.icons', opts = {} } },
     opts = function()
       require('mini.icons').mock_nvim_web_devicons()
+      require('telescope_navigation').setup()
       local mappings = {
         ['<C-j>'] = false,
         ['<C-k>'] = false,
@@ -561,6 +568,7 @@ require('lazy').setup({
 }, {
   install = { missing = true },
   checker = { enabled = false },
+  rocks = { enabled = false },
   change_detection = { notify = false },
 })
 
@@ -719,7 +727,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end, 'Open web link or go to definition')
     bind('grr', vim.lsp.buf.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
-    bind('grt', function() navigation.definition(vim.lsp.buf.type_definition) end, 'Go to type definition')
+    bind('grt', function() navigation.definition('textDocument/typeDefinition') end, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')
     bind('K', function() vim.lsp.buf.hover({ focus = false }) end, 'Documentation')
     bind('<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
@@ -754,3 +762,5 @@ vim.api.nvim_create_autocmd('BufWipeout', {
 
 -- Set up saving, external reloads and terminal/quickfix navigation.
 require('workflows').setup()
+require('workspace_symbols').setup()
+require('lsp_edit_guard').setup()

@@ -11,7 +11,7 @@ vim.diagnostic.set(ns, buf, {
 
 local function assert_inline_options()
   local config = vim.diagnostic.config()
-  assert(config.update_in_insert, 'diagnostics must update in insert mode')
+  assert(not config.update_in_insert, 'diagnostics should stay stable while typing')
   assert(config.virtual_text.prefix == '│' and config.virtual_text.spacing == 2,
     'clean inline marker and spacing must be preserved')
   assert(not config.virtual_text.current_line and not config.virtual_lines,

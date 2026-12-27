@@ -75,17 +75,101 @@ local function show_buffer(buf)
   return shown
 end
 
+-- rust-analyzer may briefly return an empty definition while Cargo metadata
+-- or the index is being refreshed, even after initialization. Retry only an
+-- empty or transiently canceled Rust result while the editor location is current.
+function M.request_locations(method, from, is_current, on_list)
+  local position = vim.pos.cursor(from.buf, from.pos)
+  local title = method == 'textDocument/typeDefinition' and 'Type definition' or 'Definition'
+  local attempt = 0
+  local function request()
+    if not is_current() then return end
+    attempt = attempt + 1
+    local clients = vim.lsp.get_clients({ bufnr = from.buf, method = method })
+    if #clients == 0 then
+      vim.notify('No language server ready for ' .. title:lower(), vim.log.levels.INFO)
+      return
+    end
+    local items, pending, requests = {}, #clients, {}
+    local finished, rust, failure = false, false, nil
+    local function finish(timed_out)
+      if finished then return end
+      finished = true
+      if timed_out then
+        for _, entry in ipairs(requests) do
+          if entry.client.requests[entry.id] then entry.client:cancel_request(entry.id) end
+        end
+      end
+      if not is_current() then return end
+      if #items > 0 then
+        on_list({ title = title, items = items, context = { bufnr = from.buf, method = method } })
+      elseif rust and not failure and not timed_out and attempt < 5 then
+        vim.defer_fn(request, 200 * attempt)
+      else
+        local message = timed_out and title .. ' request timed out' or 'No ' .. title:lower() .. ' found'
+        if failure then message = message .. ': ' .. failure end
+        vim.notify(message, vim.log.levels.INFO)
+      end
+    end
+    local function complete()
+      pending = pending - 1
+      if pending == 0 then finish(false) end
+    end
+    for _, client in ipairs(clients) do
+      rust = rust or client.name == 'rust-analyzer'
+      local sent, id = client:request(method, {
+        textDocument = vim.lsp.util.make_text_document_params(from.buf),
+        position = position:to_lsp(client.offset_encoding),
+      }, function(err, result)
+        if finished then return end
+        if err then
+          -- Rust's index changes can cancel a request without changing the
+          -- source buffer. Real edits are still rejected by is_current().
+          local codes = vim.lsp.protocol.ErrorCodes
+          local transient = client.name == 'rust-analyzer' and (err.code == codes.ContentModified
+            or err.code == codes.RequestCancelled or err.code == codes.ServerCancelled)
+          if not transient then failure = err.message or tostring(err.code) end
+        elseif result and is_current() then
+          local locations = vim.islist(result) and result or { result }
+          local ok, converted = pcall(vim.lsp.util.locations_to_items, locations, client.offset_encoding)
+          if ok then vim.list_extend(items, converted) else failure = tostring(converted) end
+        end
+        complete()
+      end, from.buf)
+      if sent and id then requests[#requests + 1] = { client = client, id = id }
+      elseif not sent then failure = client.name .. ' disconnected'; complete() end
+    end
+    if not finished then vim.defer_fn(function() finish(true) end, 10000) end
+  end
+  request()
+end
+
 function M.definition(request)
   local from = location()
   local changedtick = api.nvim_buf_get_changedtick(from.buf)
   local tagname = vim.fn.expand('<cword>')
   definition_generation = definition_generation + 1
   local generation = definition_generation
-  request = request or vim.lsp.buf.definition
+  local function is_current()
+    return generation == definition_generation and api.nvim_get_current_win() == from.win
+      and same_place(from, location()) and api.nvim_buf_get_changedtick(from.buf) == changedtick
+  end
+  local method = type(request) == 'string' and request or 'textDocument/definition'
+  if type(request) ~= 'function' then
+    request = function(opts) M.request_locations(method, from, is_current, opts.on_list) end
+  end
   request({ on_list = function(result)
-    if generation ~= definition_generation or api.nvim_get_current_win() ~= from.win
-      or not same_place(from, location()) or api.nvim_buf_get_changedtick(from.buf) ~= changedtick then return end
-    local items = result.items
+    if not is_current() then return end
+    local items, seen = {}, {}
+    for _, item in ipairs(result.items) do
+      local name = item.filename or (item.bufnr and api.nvim_buf_get_name(item.bufnr))
+      local key = vim.inspect({ name, item.lnum, item.col })
+      if not seen[key] then
+        items[#items + 1] = item
+        seen[key] = true
+      end
+    end
+    result.items = items
     if #items > 1 then
       record(from)
       vim.fn.setqflist({}, ' ', result)
@@ -95,7 +179,7 @@ function M.definition(request)
     local target = items[1]
     if not target then return end
     local original = target.user_data or {}
-    local uri_api = vim.uri or { from_buf = vim.uri_from_bufnr, from_fname = vim.uri_from_fname, to_buf = vim.uri_to_bufnr }
+    local uri_api = vim.uri
     local uri = original.uri or original.targetUri
       or (target.bufnr and uri_api.from_buf(target.bufnr) or uri_api.from_fname(target.filename))
     local buf = uri_api.to_buf(uri)
@@ -117,7 +201,8 @@ function M.definition(request)
     vim.bo[buf].buflisted = true
     -- locations_to_items has already converted LSP offsets to bytes.
     local row = math.min(pos[1], api.nvim_buf_line_count(buf))
-    api.nvim_win_set_cursor(0, { row, pos[2] })
+    local line = api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ''
+    api.nvim_win_set_cursor(0, { row, math.min(pos[2], #line) })
     vim.cmd('normal! zv')
     vim.fn.settagstack(from.win, { items = { {
       tagname = tagname, from = { from.buf, from.pos[1], from.pos[2] + 1, 0 },
@@ -134,7 +219,8 @@ local function restore(target)
     if not show_buffer(target.buf) then return false end
   end
   local row = math.min(target.pos[1], api.nvim_buf_line_count(target.buf))
-  api.nvim_win_set_cursor(0, { row, target.pos[2] })
+  local line = api.nvim_buf_get_lines(target.buf, row - 1, row, false)[1] or ''
+  api.nvim_win_set_cursor(0, { row, math.min(target.pos[2], #line) })
   if is_terminal(target.buf) then
     if target.view then vim.fn.winrestview(target.view) end
   else
@@ -184,7 +270,10 @@ function M.setup()
     group = group,
     callback = function()
       local from = location()
-      if not replaying and is_file(from.win, from.buf) then leaving = from end
+      if not replaying and is_file(from.win, from.buf) then
+        definition_generation = definition_generation + 1
+        leaving = from
+      end
     end,
   })
   api.nvim_create_autocmd({ 'BufEnter', 'WinEnter' }, {

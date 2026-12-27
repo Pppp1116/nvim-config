@@ -147,8 +147,9 @@ For a clean, live swap, choose Edit disk or Load all clean (L)
 for this session. This never deletes swaps, and modified or stale swaps still prompt.
 Run `:SwapAsk` to re-enable individual prompts. Details opens the native dialog.
 Definition and type-definition jumps open the usual swap dialog directly.
-Text-only LSP workspace edits (including symbol renames) check destination buffers
-before making changes; resolve a conflicting file before retrying.
+LSP workspace edits, including symbol renames and code actions, check existing
+destination buffers before making changes; resolve a conflicting file before retrying.
+Search selections preserve the source cursor when a swap conflict is cancelled.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
 focus and terminal exit. Use `:term` for an interactive Fish terminal and
@@ -215,7 +216,7 @@ open a confirmation for pending filesystem edits. Space w saves modified named
 files and leaves pending Oil changes for review in Oil. Space cf waits up to one second per
 formatter and saves the result. Visual Multi uses its default backslash leader.
 Esc exits multicursor mode.
-Inline diagnostics stay visible and refresh while you type;
+Inline diagnostics stay visible and refresh after leaving Insert mode;
 `cargo check` diagnostics refresh after the save completes.
 
 ## Language support
@@ -307,3 +308,15 @@ Rust toolchain binaries are added to Neovim's PATH. In a shell, use
 
 Optional developer check: run `luacheck init.lua lua after tests` from the configuration directory.
 This uses the LuaJIT standard library and Neovim global; it does not add a runtime dependency.
+
+### Regression suite
+
+Run the headless and interactive PTY/RPC tests with isolated swap, undo and
+completion-log state:
+
+```sh
+uv run --python 3.12 --with msgpack --with pexpect python tests/run.py
+```
+
+Add `--live` to exercise real Rust, C++, Python, Lua and configuration-language servers installed
+on PATH. The runner reports failed assertions even when Neovim exits with zero.

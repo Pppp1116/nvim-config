@@ -12,6 +12,26 @@ local function contains(root, directory)
   return (root == directory or vim.fs.relpath(root, directory) ~= nil) and #root or nil
 end
 
+-- Neovim 0.13 converts SymbolInformation ranges against the requesting
+-- buffer, even when the location belongs to another file. Convert each
+-- symbol against its own document so UTF-16 offsets remain correct.
+function M.setup()
+  if M.installed then return end
+  local convert = vim.lsp.util.symbols_to_items
+  vim.lsp.util.symbols_to_items = function(symbols, bufnr, encoding)
+    local items = {}
+    for _, symbol in ipairs(symbols) do
+      local location = symbol.location
+      if not location or location.range then
+        local target = location and vim.uri.to_buf(location.uri) or bufnr
+        vim.list_extend(items, convert({ symbol }, target, encoding))
+      end
+    end
+    return items
+  end
+  M.installed = true
+end
+
 function M.search()
   local buf = api.nvim_get_current_buf()
   local picker = require('telescope.builtin').lsp_dynamic_workspace_symbols
@@ -31,7 +51,7 @@ function M.search()
       local length = contains(client.root_dir, directory) or -1
       for _, folder in ipairs(client.workspace_folders or {}) do
         if folder.uri:match('^file:') then
-          length = math.max(length, contains((vim.uri and vim.uri.to_fname or vim.uri_to_fname)(folder.uri), directory) or -1)
+          length = math.max(length, contains(vim.uri.to_fname(folder.uri), directory) or -1)
         end
       end
       if length >= 0 and length >= best_length then

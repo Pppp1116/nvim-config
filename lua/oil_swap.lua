@@ -28,26 +28,33 @@ function M.setup()
     for name, request in pairs(methods) do workspace[name] = request end
     if not ok then error(completed, 0) end
 
-    local seen = {}
+    local seen, loaded_buffers = {}, {}
+    local function reject(message)
+      for _, buf in ipairs(loaded_buffers) do
+        require('swap_conflict').unload_failed_hidden(buf)
+      end
+      failure.message = message
+      error(failure, 0)
+    end
     local function load(uri)
       if seen[uri] then return end
       seen[uri] = true
-      local buf = (vim.uri and vim.uri.to_buf or vim.uri_to_bufnr)(uri)
-      local filename = (vim.uri and vim.uri.to_fname or vim.uri_to_fname)(uri)
+      local buf = vim.uri.to_buf(uri)
+      local filename = vim.uri.to_fname(uri)
       local was_loaded = vim.api.nvim_buf_is_loaded(buf)
       if not was_loaded then
+        loaded_buffers[#loaded_buffers + 1] = buf
         local loaded, err = pcall(vim.fn.bufload, buf)
         if not loaded then
-          if not tostring(err):find('E325:', 1, true) then error(err, 0) end
-          require('swap_conflict').unload_failed_hidden(buf)
-          failure.message = 'Swap conflict in ' .. filename .. '; open that file and resolve it before retrying.'
-          error(failure, 0)
+          if tostring(err):find('E325:', 1, true) then
+            reject('Swap conflict in ' .. filename .. '; open that file and resolve it before retrying.')
+          end
+          reject('Could not load ' .. filename .. ': ' .. tostring(err))
         end
       end
       if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].readonly or not vim.bo[buf].modifiable
         or (not was_loaded and vim.bo[buf].modified) then
-        failure.message = 'Cannot safely edit ' .. filename .. '; resolve its buffer before retrying.'
-        error(failure, 0)
+        reject('Cannot safely edit ' .. filename .. '; resolve its buffer before retrying.')
       end
     end
 

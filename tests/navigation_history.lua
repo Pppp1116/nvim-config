@@ -39,8 +39,8 @@ local ok, err = xpcall(function()
 
   local second = api.nvim_get_current_buf()
   local function definition(target, row, col)
-    vim.lsp.buf.definition = function(opts)
-      opts.on_list({ items = { { bufnr = target, lnum = row, col = col + 1 } } })
+    require('navigation_history').request_locations = function(_, _, _, on_list)
+      on_list({ items = { { bufnr = target, lnum = row, col = col + 1 } } })
     end
     api.nvim_exec_autocmds('LspAttach', {
       group = 'UserLsp', buffer = api.nvim_get_current_buf(), data = { client_id = -1 },
@@ -98,14 +98,9 @@ local ok, err = xpcall(function()
   -- like gd, rather than letting Ctrl+O skip to an unrelated older file.
   local target = api.nvim_get_current_buf()
   api.nvim_win_set_cursor(0, { 2, 1 })
-  vim.lsp.buf.type_definition = function(opts)
-    local uri = vim.uri_from_bufnr(target)
-    local start = { line = 3, character = 2 }
-    if opts and opts.on_list then
-      opts.on_list({ title = 'Type definition', items = { { bufnr = target, lnum = 4, col = 3 } } })
-    else
-      vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8')
-    end
+  require('navigation_history').request_locations = function(method, _, _, on_list)
+    assert(method == 'textDocument/typeDefinition')
+    on_list({ title = 'Type definition', items = { { bufnr = target, lnum = 4, col = 3 } } })
   end
   api.nvim_exec_autocmds('LspAttach', {
     group = 'UserLsp', buffer = target, data = { client_id = -1 },

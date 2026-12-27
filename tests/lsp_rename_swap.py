@@ -99,6 +99,19 @@ local result = client.handlers['workspace/applyEdit'](nil, {edit={documentChange
 assert(result.applied == false and result.failureReason:find('Swap conflict',1,true))
 assert(original_source() and not api.nvim_buf_is_loaded(conflict_buf()))
 
+-- Code actions use the utility directly, and must fail before any edits.
+local applied, reason = pcall(vim.lsp.util.apply_workspace_edit, {documentChanges=docs}, client.offset_encoding)
+assert(not applied and tostring(reason):find('Swap conflict',1,true))
+assert(original_source() and not api.nvim_buf_is_loaded(conflict_buf()))
+
+-- A resource operation in the same edit must not bypass text preflight.
+local mixed = vim.deepcopy(docs)
+local new_path = root .. '/generated.txt'
+mixed[#mixed+1] = {kind='create',uri=vim.uri.from_fname(new_path)}
+local mixed_ok, mixed_reason = pcall(vim.lsp.util.apply_workspace_edit, {documentChanges=mixed}, client.offset_encoding)
+assert(not mixed_ok and tostring(mixed_reason):find('Swap conflict',1,true))
+assert(original_source() and vim.fn.filereadable(new_path) == 0)
+
 -- Once the user explicitly chooses disk, retry the same rename successfully.
 -- This test-owned swap is dirty; only the disposable guest makes this choice.
 api.nvim_create_autocmd('SwapExists',{once=true,callback=function() vim.v.swapchoice='e' end})
@@ -108,11 +121,20 @@ vim.cmd.buffer(tostring(source))
 rename()
 assert(vim.bo[source].modified and api.nvim_buf_get_lines(source,0,1,false)[1] == 'updated')
 assert(vim.bo[conflict_buf()].modified and api.nvim_buf_get_lines(conflict_buf(),0,1,false)[1] == 'updated')
+local deleted = pcall(vim.lsp.util.apply_workspace_edit, {documentChanges={{kind='delete',uri=vim.uri.from_fname(root .. '/source.txt')}}}, client.offset_encoding)
+assert(not deleted and original_source() == false and vim.fn.filereadable(root .. '/source.txt') == 1)
+-- A legitimate create followed by an edit still uses protocol ordering.
+local new_uri = vim.uri.from_fname(new_path)
+vim.lsp.util.apply_workspace_edit({documentChanges={
+  {kind='create',uri=new_uri},
+  {textDocument={uri=new_uri,version=vim.NIL},edits={{range={start={line=0,character=0},['end']={line=0,character=0}},newText='created'}}},
+}},client.offset_encoding)
+assert(api.nvim_buf_get_lines(vim.uri.to_buf(new_uri),0,1,false)[1] == 'created')
 vim.cmd('qa!')
 """ % (json.dumps(str(root)), json.dumps(str(Path(__file__).resolve())), json.dumps(sys.executable)))
         proc = subprocess.run(["nvim", "--headless", "-i", "NONE", "-c", f"luafile {script}", "-c", "qa!"], env=env,
                               capture_output=True, text=True, timeout=15)
-        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert proc.returncode == 0 and "E5113" not in proc.stderr, proc.stdout + proc.stderr
         assert target.read_text() == "original\n" and source.read_text() == "original\n" and owner.isalive()
         print("LSP rename cancels before any partial edit on a real swap conflict")
     finally:

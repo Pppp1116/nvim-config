@@ -43,7 +43,7 @@ local function fixture_server(directory, name)
         elseif method == 'workspace/symbol' then
           result = params.query == '' and {} or {
             { name = name, kind = 12, location = { uri = vim.uri_from_fname(directory .. '/src/target.txt'),
-              range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 6 } } } },
+              range = { start = { line = 0, character = 3 }, ['end'] = { line = 0, character = 9 } } } },
           }
         end
         vim.schedule(function()
@@ -68,7 +68,7 @@ local function run()
   for _, dir in ipairs({ root, root .. '-other' }) do
     vim.fn.mkdir(dir .. '/src', 'p')
     vim.fn.writefile({ 'needle source' }, dir .. '/source.txt')
-    vim.fn.writefile({ 'needle destination' }, dir .. '/src/target.txt')
+    vim.fn.writefile({ 'é😀needle destination' }, dir .. '/src/target.txt')
   end
   vim.cmd.cd(root)
   vim.cmd.edit(root .. '/source.txt')
@@ -116,7 +116,7 @@ local function run()
   api.nvim_input('needle')
   wait_for(function() return state.get_selected_entry() ~= nil end, 'grep has no matches')
   local entry = state.get_selected_entry()
-  assert(entry.lnum == 1 and entry.col == 1)
+  assert(entry.lnum == 1 and entry.col == (entry.filename:match('target.txt$') and 7 or 1))
   local display = entry.display(entry)
   assert(not display:find(':1:1:', 1, true), 'grep shows coordinates')
   close(grep)
@@ -142,9 +142,11 @@ local function run()
   close(search('needle_local'))
   assert(api.nvim_get_current_buf() == oil, 'search unexpectedly replaced Oil buffer')
   local selection = search('needle_local')
+  assert(state.get_selected_entry().col == 7, 'workspace symbol UTF-16 column was converted against the wrong file')
   actions.select_default(selection)
   wait_for(function() return api.nvim_buf_get_name(0) == root .. '/src/target.txt' end, 'symbol selection did not open file')
   assert(vim.fn.swapname(api.nvim_get_current_buf()) ~= '', 'selected real file has no swap')
+  assert(api.nvim_win_get_cursor(0)[2] == 6, 'symbol selection jumped to the wrong byte')
   -- A terminal in this workspace can use the same source client.
   vim.cmd.enew()
   local terminal = api.nvim_get_current_buf()
