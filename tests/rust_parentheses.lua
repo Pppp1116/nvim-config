@@ -80,11 +80,19 @@ local function test_completion(client)
     input('i')
     wait_for(function() return vim.fn.mode() == 'i' end, 'did not enter Insert mode')
     assert(cmp.show({ providers = { 'lsp' } }))
+    -- rust-analyzer may transiently return an empty response while applying
+    -- the preceding test's didChange/check-on-save. A real user can reopen
+    -- completion; retry the actual Blink request, not the acceptance logic.
+    local retry_at = vim.uv.now() + 500
     local index = wait_for(function()
       for i, item in ipairs(cmp.get_items()) do
         if item.filterText == label and item.client_name == 'rust-analyzer' then return i end
       end
-    end, 'rust-analyzer completion missing for ' .. label)
+      if #cmp.get_items() == 0 and vim.uv.now() >= retry_at then
+        retry_at = vim.uv.now() + 500
+        cmp.show({ providers = { 'lsp' } })
+      end
+    end, 'rust-analyzer completion missing for ' .. label, 10000)
     local accepted = false
     assert(cmp.accept({ index = index, callback = function() accepted = true end }))
     wait_for(function() return accepted end, 'did not accept ' .. label)

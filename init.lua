@@ -688,6 +688,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
   group = lsp_group,
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
+    if client then require('lsp_edit_guard').attach(client) end
     if client and client.server_capabilities.documentSymbolProvider
       and client:supports_method('textDocument/documentSymbol', event.buf) then
       require('ui').attach_context(client, event.buf)

@@ -136,7 +136,7 @@ local function source_location(text)
     path = path:sub(2, -2)
   end
   line, column = tonumber(line), tonumber(column) or 1
-  if path ~= '' and line > 0 and column > 0 then return path, line, column end
+  if path ~= '' and line and line > 0 and column > 0 then return path, line, column end
 end
 
 local function diagnostic_heading(text)
@@ -424,7 +424,7 @@ function M.setup()
       if vim.bo[event.buf].buftype ~= 'terminal' then return end
       local host, encoded_path = event.data.sequence:match('^\27%]7;file://([^/]*)(/[^%c]*)')
       if not host or (host ~= '' and host ~= 'localhost' and host ~= vim.uv.os_gethostname()) then return end
-      local cwd = vim.uri_decode(encoded_path)
+      local cwd = (vim.uri and vim.uri.decode or vim.uri_decode)(encoded_path)
       if vim.fn.isdirectory(cwd) == 1 then vim.b[event.buf].compiler_terminal_cwd = cwd end
     end,
     desc = 'Remember terminal shell directory from OSC 7',

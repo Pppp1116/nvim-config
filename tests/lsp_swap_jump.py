@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A failed hidden LSP definition load must not bypass a swap on retry."""
+"""Definition jumps must expose real swap choices without disrupting navigation."""
 import os
 import tempfile
 import sys
@@ -32,19 +32,28 @@ assert choice in ("dirty", "clean")
 
 with tempfile.TemporaryDirectory(prefix="nvim-lsp-swap-") as directory:
     root = Path(directory)
-    target, source = root / "target.txt", root / "source.txt"
-    target.write_text("original\nline two\n")
-    source.write_text("source\n")
+    live = os.environ.get("NVIM_TEST_REAL_RUST") == "1"
+    if live:
+        (root / "src").mkdir()
+        (root / "Cargo.toml").write_text('[package]\nname = "swap-jump"\nversion = "0.1.0"\nedition = "2024"\n')
+        target, source = root / "src" / "target.rs", root / "src" / "main.rs"
+        target_text = "// original\npub fn greet() {}\n"
+        source.write_text("mod target;\nuse target::greet;\nfn main() { greet(); }\n")
+    else:
+        target, source = root / "target.txt", root / "source.txt"
+        target_text = "original\nline two\n"
+        source.write_text("source\n")
+    target.write_text(target_text)
     env = dict(os.environ, TERM="xterm-256color", XDG_STATE_HOME=directory, XDG_CACHE_HOME=directory)
 
     def spawn(path):
         return pexpect.spawn("nvim", ["-i", "NONE", str(path)], env=env, encoding="utf-8",
-                             timeout=10, dimensions=(35, 120))
+                             timeout=20, cwd=str(root), dimensions=(35, 120))
 
     owner, guest = spawn(target), None
     try:
         pump(owner, 1)
-        command(owner, "call setline(1,'unsaved') | preserve" if choice == "dirty" else "preserve")
+        command(owner, "call setline(1,'// unsaved') | preserve" if choice == "dirty" else "preserve")
         guest = spawn(source)
         pump(guest, 1)
         fixture = root / "setup.lua"
@@ -52,37 +61,54 @@ with tempfile.TemporaryDirectory(prefix="nvim-lsp-swap-") as directory:
 local uri = vim.uri_from_fname(%r)
 vim.lsp.buf.definition = function(opts)
   local position = {line=1, character=1}
-  opts.on_list({ title='Definition', items=vim.lsp.util.locations_to_items({
+  local result = { title='Definition', items=vim.lsp.util.locations_to_items({
     { uri=uri, range={start=position, ['end']=position} }
-  }, 'utf-16') })
+  }, 'utf-16') }
+  vim.schedule(function() opts.on_list(result) end)
 end
 vim.api.nvim_exec_autocmds('LspAttach', {
   group='UserLsp', buffer=vim.api.nvim_get_current_buf(), data={client_id=-1}
 })
 """ % str(target))
-        command(guest, "luafile " + str(fixture))
+        if live:
+            # Wait for the real server to resolve the function before testing
+            # the editor interaction; initial indexing is asynchronous.
+            ready = root / "ready"
+            guest.send(f":lua vim.api.nvim_win_set_cursor(0,{{3,12}}); local ready=vim.wait(30000,function() local c=vim.lsp.get_clients({{bufnr=0,name='rust-analyzer'}})[1]; if not c or not c.initialized then return false end; local r=c:request_sync('textDocument/definition',vim.lsp.util.make_position_params(0,c.offset_encoding),1000,0); return r and r.result and #r.result>0 end,200); vim.fn.writefile({{tostring(ready)}},'{ready}')\r")
+            until = time.monotonic() + 40
+            while not ready.exists() and time.monotonic() < until:
+                pump(guest, 0.3)
+            assert ready.exists() and ready.read_text().strip() == "true", "rust-analyzer did not resolve greet"
+        else:
+            command(guest, "luafile " + str(fixture))
         for attempt in range(2):
             guest.send("gd")
-            output = pump(guest, 1.3)
-            if "Press ENTER" in output or "ATTENTION" in output:
-                guest.send("\r")
-                pump(guest)
-            assert "E5108" not in output
+            guest.expect("Read-Only" if choice == "dirty" else r"\(L\)oad all clean")
+            guest.send("q")
+            output = pump(guest, 1)
+            assert "E5108" not in output and "Open " + str(target) not in output
             result = root / ("attempt-" + str(attempt))
             command(guest, "lua local b=vim.fn.bufnr('" + str(target) + "'); vim.fn.writefile({vim.fn.expand('%:p'),tostring(b>0 and vim.api.nvim_buf_is_loaded(b))},'" + str(result) + "')", 1)
             assert result.read_text().splitlines() == [str(source), "false"], result.read_text()
-        assert owner.isalive() and target.read_text() == "original\nline two\n"
-        # Explicit editor interaction must still expose the conflict and honor
-        # the user's choice. Open read-only, then definition can navigate it.
-        guest.send(f":edit {target}\r")
+        assert owner.isalive() and target.read_text() == target_text
+        # The third gd should itself allow a read-only jump.
+        guest.send("gd")
         guest.expect("Read-Only" if choice == "dirty" else r"\(L\)oad all clean")
         guest.send("o")
         pump(guest, 1)
         result = root / "readonly"
-        command(guest, f"call writefile([expand('%:p'),string(&readonly)],'{result}')", 1)
+        command(guest, f"call writefile([expand('%:p'),string(&readonly),string(line('.')),string(col('.'))],'{result}')", 1)
+        assert result.read_text().splitlines() == [str(target), "1", "2", "8" if live else "2"]
+        assert owner.isalive() and target.read_text() == target_text
+        guest.sendcontrol("o")
+        pump(guest)
+        command(guest, f"call writefile([expand('%:p')],'{result}')")
+        assert result.read_text().splitlines() == [str(source)]
+        guest.send("\t")
+        pump(guest)
+        command(guest, f"call writefile([expand('%:p'),string(&readonly)],'{result}')")
         assert result.read_text().splitlines() == [str(target), "1"]
-        assert owner.isalive() and target.read_text() == "original\nline two\n"
-        print("LSP definition retries preserve the swap and explicit read-only choice")
+        print("LSP swap prompts, cancellation, read-only jump, back/forward passed")
     finally:
         if guest is not None:
             guest.close(force=True)

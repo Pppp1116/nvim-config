@@ -33,19 +33,20 @@ function M.setup()
       if seen[uri] then return end
       seen[uri] = true
       local buf = (vim.uri and vim.uri.to_buf or vim.uri_to_bufnr)(uri)
+      local filename = (vim.uri and vim.uri.to_fname or vim.uri_to_fname)(uri)
       local was_loaded = vim.api.nvim_buf_is_loaded(buf)
       if not was_loaded then
         local loaded, err = pcall(vim.fn.bufload, buf)
         if not loaded then
           if not tostring(err):find('E325:', 1, true) then error(err, 0) end
           require('swap_conflict').unload_failed_hidden(buf)
-          failure.message = 'Swap conflict in ' .. vim.uri_to_fname(uri) .. '; open that file and resolve it before retrying.'
+          failure.message = 'Swap conflict in ' .. filename .. '; open that file and resolve it before retrying.'
           error(failure, 0)
         end
       end
       if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].readonly or not vim.bo[buf].modifiable
         or (not was_loaded and vim.bo[buf].modified) then
-        failure.message = 'Cannot safely edit ' .. vim.uri_to_fname(uri) .. '; resolve its buffer before retrying.'
+        failure.message = 'Cannot safely edit ' .. filename .. '; resolve its buffer before retrying.'
         error(failure, 0)
       end
     end

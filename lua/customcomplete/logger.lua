@@ -54,8 +54,26 @@ local loaded, load_err = with_log_lock(function()
   if checkpoint then
     local data = checkpoint:read('*a')
     checkpoint:close()
-    local state = vim.json.decode(data)
-    counts, counted_batch = state.counts, state.batch
+    local ok, state = pcall(vim.json.decode, data)
+    local valid = ok and type(state) == 'table' and type(state.counts) == 'table'
+      and (state.batch == nil or state.batch == vim.NIL or type(state.batch) == 'string')
+    if valid then
+      for key, value in pairs(state.counts) do
+        if type(key) ~= 'string' or type(value) ~= 'number' or value < 0 or value % 1 ~= 0 then
+          valid = false
+          break
+        end
+      end
+    end
+    if valid then
+      counts, counted_batch = state.counts, state.batch
+    else
+      -- A damaged checkpoint must not poison the live count table or disable
+      -- completion. Leave it untouched; recover what remains in the raw logs.
+      vim.schedule(function()
+        vim.notify_once('Invalid completion count checkpoint; using available log history', vim.log.levels.WARN)
+      end)
+    end
   end
   local directory = vim.fs.dirname(path)
   local prefix = vim.fs.basename(path) .. '.pending.'
@@ -191,12 +209,23 @@ function M.set_managed()
   managed = true
 end
 
+local function safely_record(callback, ...)
+  local ok, err = pcall(callback, ...)
+  if not ok then
+    vim.schedule(function()
+      vim.notify_once('Completion logging failed: ' .. tostring(err), vim.log.levels.WARN)
+    end)
+  end
+end
+
 list.show_emitter:on(function(event)
-  if not managed then M.capture(event.context, event.items) end
+  if not managed then safely_record(M.capture, event.context, event.items) end
 end)
 
 list.accept_emitter:on(function(event)
-  if not managed then M.record_accept(event.item, shown[event.item], event.context and event.context.mode) end
+  if not managed then
+    safely_record(M.record_accept, event.item, shown[event.item], event.context and event.context.mode)
+  end
 end)
 
 return M

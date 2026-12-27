@@ -146,6 +146,9 @@ after a crash, recover and inspect the changes before deleting the swap file.
 For a clean, live swap, choose Edit disk or Load all clean (L)
 for this session. This never deletes swaps, and modified or stale swaps still prompt.
 Run `:SwapAsk` to re-enable individual prompts. Details opens the native dialog.
+Definition and type-definition jumps open the usual swap dialog directly.
+Text-only LSP workspace edits (including symbol renames) check destination buffers
+before making changes; resolve a conflicting file before retrying.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
 focus and terminal exit. Use `:term` for an interactive Fish terminal and
@@ -295,3 +298,8 @@ Neovim opens it as C++ by default; use `:setfiletype c` for a C header when need
 
 Rust toolchain binaries are added to Neovim's PATH. In a shell, use
 `source ~/.cargo/env` if Cargo is not on your PATH yet.
+
+### Static checks
+
+Optional developer check: run `luacheck init.lua lua after tests` from the configuration directory.
+This uses the LuaJIT standard library and Neovim global; it does not add a runtime dependency.

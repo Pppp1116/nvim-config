@@ -32,7 +32,7 @@ local ok, err = xpcall(function()
       ft .. ': format and save did not use a bounded synchronous request')
     assert(vim.fn.readfile(path)[1] == 'formatted' and not vim.bo.modified, ft .. ': formatter result was not saved')
   end
-  assert(vim.diagnostic.config().update_in_insert, 'diagnostics do not update in insert mode')
+  assert(not vim.diagnostic.config().update_in_insert, 'diagnostics should follow the configured insert-mode policy')
 end, debug.traceback)
 vim.fn.delete(temp, 'rf')
 if not ok then

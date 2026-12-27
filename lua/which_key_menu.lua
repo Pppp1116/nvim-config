@@ -17,8 +17,8 @@ end
 
 function M.priority(item)
   local state = require('which-key.state').state
-  local mode_prefixes = state and prefixes[state.mode.mode]
-  if not mode_prefixes or (state.node.keys ~= '' and not mode_prefixes[state.node.keys]) then return 0 end
+  local mode_prefixes = state and state.mode and prefixes[state.mode.mode]
+  if not mode_prefixes or not state.node or (state.node.keys ~= '' and not mode_prefixes[state.node.keys]) then return 0 end
   if mode_prefixes[item.keys] then return 0 end
   if custom_entries[item.keys] then return 1 end
   if item.group or item.keymap then return 2 end

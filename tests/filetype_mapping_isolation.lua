@@ -1,4 +1,3 @@
-local api = vim.api
 vim.g.rustaceanvim = { server = { auto_attach = false } }
 vim.lsp.enable({ 'clangd', 'basedpyright', 'ruff', 'lua_ls' }, false)
 vim.cmd.edit(vim.fn.tempname() .. '.rs')

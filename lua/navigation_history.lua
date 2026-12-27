@@ -4,6 +4,7 @@ local history = {}
 local forward = {}
 local leaving
 local replaying = false
+local definition_generation = 0
 
 local function is_source(buf)
   return api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == ''
@@ -55,11 +56,35 @@ function M.record_terminal_jump(from)
   if from and is_terminal(from.buf) and is_source(api.nvim_get_current_buf()) then record(from) end
 end
 
+-- Open through a real editor window. LSP show_document first calls bufload()
+-- in a hidden buffer, where Neovim cannot offer its SwapExists choices.
+-- :buffer presents the normal dialog; a successful read-only/disk/recover
+-- choice may still return E325, so check the actual destination.
+local function show_buffer(buf)
+  if api.nvim_get_current_buf() == buf and api.nvim_buf_is_loaded(buf) then return true end
+  local was_loaded = api.nvim_buf_is_loaded(buf)
+  local ok, err = pcall(vim.cmd.buffer, tostring(buf))
+  local shown = api.nvim_get_current_buf() == buf and api.nvim_buf_is_loaded(buf)
+  if not ok and not tostring(err):find('E325:', 1, true) then
+    vim.notify(tostring(err), vim.log.levels.ERROR)
+    return false
+  end
+  if not shown and not was_loaded then
+    require('swap_conflict').unload_failed_hidden(buf)
+  end
+  return shown
+end
+
 function M.definition(request)
   local from = location()
+  local changedtick = api.nvim_buf_get_changedtick(from.buf)
+  local tagname = vim.fn.expand('<cword>')
+  definition_generation = definition_generation + 1
+  local generation = definition_generation
   request = request or vim.lsp.buf.definition
   request({ on_list = function(result)
-    if api.nvim_get_current_win() ~= from.win or not same_place(from, location()) then return end
+    if generation ~= definition_generation or api.nvim_get_current_win() ~= from.win
+      or not same_place(from, location()) or api.nvim_buf_get_changedtick(from.buf) ~= changedtick then return end
     local items = result.items
     if #items > 1 then
       record(from)
@@ -70,25 +95,34 @@ function M.definition(request)
     local target = items[1]
     if not target then return end
     local original = target.user_data or {}
+    local uri_api = vim.uri or { from_buf = vim.uri_from_bufnr, from_fname = vim.uri_from_fname, to_buf = vim.uri_to_bufnr }
     local uri = original.uri or original.targetUri
-      or (target.bufnr and vim.uri_from_bufnr(target.bufnr) or vim.uri_from_fname(target.filename))
-    local buf = vim.uri_to_bufnr(uri)
-    local pos = { target.lnum, target.col - 1 }
+      or (target.bufnr and uri_api.from_buf(target.bufnr) or uri_api.from_fname(target.filename))
+    local buf = uri_api.to_buf(uri)
+    local pos = { math.max(1, target.lnum), math.max(0, target.col - 1) }
     if same_place(from, { buf = buf, pos = pos }) then return end
 
-    -- The quickfix item columns have already been converted to byte offsets.
-    local start = { line = pos[1] - 1, character = pos[2] }
-    local was_loaded = api.nvim_buf_is_loaded(buf)
-    if vim.lsp.util.show_document({ uri = uri, range = { start = start, ['end'] = start } }, 'utf-8') then
-      record(from)
-    elseif not was_loaded then
-      -- Neovim's show_document catches E325, but bufload can still leave
-      -- the hidden target loaded. Do not silently bypass a swap on retry.
-      local name = api.nvim_buf_get_name(buf)
-      if require('swap_conflict').unload_failed_hidden(buf) then
-        vim.notify('Open ' .. vim.fn.fnamemodify(name, ':~:.') .. ' directly to resolve the failed load before retrying.', vim.log.levels.WARN)
-      end
+    local pending = leaving
+    local was_replaying = replaying
+    replaying = true
+    local ok, shown = pcall(show_buffer, buf)
+    replaying = was_replaying
+    if not ok then
+      leaving = pending
+      vim.notify(tostring(shown), vim.log.levels.ERROR)
+      return
     end
+    if not shown then leaving = pending; return end
+    leaving = nil
+    vim.bo[buf].buflisted = true
+    -- locations_to_items has already converted LSP offsets to bytes.
+    local row = math.min(pos[1], api.nvim_buf_line_count(buf))
+    api.nvim_win_set_cursor(0, { row, pos[2] })
+    vim.cmd('normal! zv')
+    vim.fn.settagstack(from.win, { items = { {
+      tagname = tagname, from = { from.buf, from.pos[1], from.pos[2] + 1, 0 },
+    } } }, 't')
+    record(from)
   end })
 end
 
@@ -97,7 +131,7 @@ local function restore(target)
   if api.nvim_win_is_valid(target.win) and api.nvim_win_get_buf(target.win) == target.buf then
     api.nvim_set_current_win(target.win)
   else
-    api.nvim_win_set_buf(0, target.buf)
+    if not show_buffer(target.buf) then return false end
   end
   local row = math.min(target.pos[1], api.nvim_buf_line_count(target.buf))
   api.nvim_win_set_cursor(0, { row, target.pos[2] })
@@ -106,6 +140,7 @@ local function restore(target)
   else
     vim.cmd('normal! zv')
   end
+  return true
 end
 
 local function traverse(from, to)
@@ -126,12 +161,12 @@ local function traverse(from, to)
     end
 
     replaying = true
-    local ok, err = pcall(restore, target)
+    local ok, restored = pcall(restore, target)
     replaying = false
-    if not ok then
+    if not ok or not restored then
       leaving = pending
       if not returning_from_oil then push(from, target) end
-      vim.notify(tostring(err), vim.log.levels.WARN)
+      if not ok then vim.notify(tostring(restored), vim.log.levels.WARN) end
       return
     end
     if is_destination(current.buf) then

@@ -1,7 +1,6 @@
 local api = vim.api
 local root = vim.fn.tempname() .. '/project'
 local oil = require('oil')
-local ui = require('ui')
 
 local function press(keys)
   api.nvim_feedkeys(vim.keycode(keys), 'mx', false)
