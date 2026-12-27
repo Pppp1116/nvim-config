@@ -22,6 +22,10 @@ local function contains(lines, expected)
   assert(table.concat(lines, '\n'):find(expected, 1, true), 'missing menu entry: ' .. expected)
 end
 
+local function excludes(lines, unexpected)
+  assert(not table.concat(lines, '\n'):find(unexpected, 1, true), 'hidden menu entry: ' .. unexpected)
+end
+
 local function finish(keys)
   api.nvim_input(keys)
   wait_for(function()
@@ -43,7 +47,22 @@ local function run()
   local lines = popup('sa', '')
   assert(vim.trim(lines[2]):match('^a%s+'), 'around group should be first')
   assert(vim.trim(lines[3]):match('^i%s+'), 'inside group should be second')
-  contains(lines, 'Next word')
+  for _, desc in ipairs({ 'Next word', 'Next end of word', 'Prev word',
+    'End of line', 'Start of line', 'Prev empty line', 'Next empty line',
+    'Last line', 'Matching (){}[]' }) do
+    contains(lines, desc)
+  end
+  -- Check the filter itself as well as what is actually displayed; hidden
+  -- motions must be omitted only from operator-pending menu data.
+  local filter = require('which_key_menu').filter
+  for _, lhs in ipairs({ 'i', 'a', 'w', 'e', 'b', '$', '^', '{', '}', '%', 'f', 't', 'G', 'gg',
+    'iw', 'aW', 'ip', 'a)', 'i]', 'a}', 'i>', 'i"', "a'", 'ia', 'if', 'iF', 'a=' }) do
+    assert(filter({ mode = 'o', lhs = lhs }), 'wanted key was filtered: ' .. lhs)
+  end
+  for _, lhs in ipairs({ 'h', 'j', 'k', 'l', '0', 'F', 'T', '[', ']', ']f', 'is', 'iq', 'in', 'inw', 'alF', 'i(' }) do
+    assert(not filter({ mode = 'o', lhs = lhs }), 'unwanted key was visible: ' .. lhs)
+    assert(filter({ mode = 'x', lhs = lhs }), 'Visual menu unexpectedly filtered: ' .. lhs)
+  end
   for _, key in ipairs({ 'h', 'j', 'k', 'l', '0' }) do
     assert(not table.concat(lines, '\n'):match('%f[%S]' .. key .. '%s+➜'), 'basic motion in menu: ' .. key)
   end
@@ -54,25 +73,38 @@ local function run()
   reset()
   lines = popup('sai', 'i')
   for _, desc in ipairs({ 'Argument or parameter', 'Function body', 'Assignment right-hand side',
-    'Call arguments', 'Quote pair', 'Word', 'Inside next textobject', 'Inside previous textobject' }) do
+    'Call arguments', 'Word', 'Chunk (user.name)', 'Inside ()', 'Inside []', '<> generics', 'Paragraph' }) do
     contains(lines, desc)
   end
-  assert(not table.concat(lines, '\n'):find('Next word', 1, true), 'motion leaked into text-object menu')
+  for _, desc in ipairs({ 'Next word', 'Quote pair', 'Inside next textobject', 'Inside previous textobject', 'Sentence' }) do
+    excludes(lines, desc)
+  end
   finish('w)')
   assert(api.nvim_get_current_line() == 'let (word) = 1;', 'inside word surrounding failed')
 
   reset()
   lines = popup('saa', 'a')
-  for _, desc in ipairs({ 'Argument or parameter', 'Function definition', 'Assignment', 'Function call' }) do
+  for _, desc in ipairs({ 'Argument or parameter', 'Function definition', 'Assignment', 'Function call', 'Around ()', 'Around []' }) do
     contains(lines, desc)
   end
   finish('w)')
   assert(api.nvim_get_current_line():find('(word', 1, true), 'around word surrounding failed')
 
+  api.nvim_set_current_line('let "first" "second"')
+  api.nvim_win_set_cursor(0, { 28, 7 })
+  lines = popup('sai', 'i')
+  excludes(lines, 'Inside next textobject')
+  finish('nq)')
+  assert(api.nvim_get_current_line() == 'let "first" "(second)"',
+    'hidden next textobject stopped working: ' .. api.nvim_get_current_line())
+
+  api.nvim_set_current_line('let "word" = 1;')
+  api.nvim_win_set_cursor(0, { 28, 6 })
+  lines = popup('sai', 'i')
+  excludes(lines, 'Quote pair')
+  finish('q)')
+  assert(api.nvim_get_current_line() == 'let "(word)" = 1;', 'hidden quote-pair object stopped working')
   reset()
-  lines = popup('sain', 'in')
-  contains(lines, 'Function body')
-  finish('<Esc>')
 
   lines = popup('d', '')
   assert(vim.trim(lines[2]):match('^a%s+'), 'around group should lead the delete menu')
@@ -85,6 +117,8 @@ local function run()
   reset()
   lines = popup('va', 'a')
   contains(lines, 'Function definition')
+  contains(lines, 'Quote pair')
+  contains(lines, 'Around next textobject')
   finish('wy')
   assert(vim.fn.getreg('"'):find('word', 1, true), 'visual text object failed')
 
@@ -129,6 +163,18 @@ local function run()
   api.nvim_win_set_cursor(0, { 28, 7 })
   api.nvim_input('@z')
   wait_for(function() return api.nvim_get_current_line() == '(word) (other)' end, 'surround macro replay failed')
+
+  -- A structural motion is also hidden, but must remain usable even
+  -- after the operator popup has already opened.
+  vim.bo.filetype = 'lua'
+  api.nvim_buf_set_lines(0, 0, -1, false, { 'function first() end', 'function second() end' })
+  api.nvim_win_set_cursor(0, { 1, 0 })
+  lines = popup('d', '')
+  excludes(lines, 'Next function')
+  finish(']f')
+  assert(vim.deep_equal(api.nvim_buf_get_lines(0, 0, -1, false), { 'function second() end' }),
+    'hidden structural motion no longer works')
+  vim.bo.filetype = ''
 
   lines = popup('<Space>', '<Space>')
   contains(lines, 'Find')

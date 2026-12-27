@@ -77,6 +77,10 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 
 ## Navigation and structural editing
 
+The operator-pending WhichKey menu shows common motions and text objects only.
+Hidden commands (including structural motions and next/previous text objects)
+still work; Visual mode retains the full menu.
+
 | Key | Action |
 | --- | --- |
 | Space j | Flash jump. Type part of a visible target, then press its label. |

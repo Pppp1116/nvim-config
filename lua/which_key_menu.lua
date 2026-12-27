@@ -4,6 +4,27 @@ local prefixes = { o = {}, x = {} }
 local custom_entries = {}
 local basic_motions = { h = true, j = true, k = true, l = true, ['0'] = true }
 
+-- Keep the operator menu focused on the motions and objects used most.
+-- The other descriptions remain available to Visual mode.
+local native_objects = {
+  w = 'Word', W = 'Chunk (user.name)', p = 'Paragraph',
+  [')'] = { 'Around ()', 'Inside ()' }, [']'] = { 'Around []', 'Inside []' },
+  ['}'] = '{} block', ['>'] = '<> generics', ['"'] = 'Double quotes', ["'"] = 'Single quotes',
+}
+local ai_objects = { a = 'Argument', f = { 'Function call', 'Call arguments' } }
+local other_native_objects = {
+  s = 'Sentence', B = '{} block', ['('] = '() block', ['['] = '[] block',
+  ['{'] = '{} block', ['<'] = '<> block', ['`'] = 'Backticks', b = '() block', t = 'Tag',
+}
+local other_ai_objects = {
+  b = 'Bracket pair', q = 'Quote pair', t = 'Tag', ['?'] = 'Prompt for delimiters',
+  ['_'] = 'Underscore-delimited text',
+}
+local top = {}
+for _, key in ipairs({ 'i', 'a', 'w', 'e', 'b', '$', '^', '{', '}', '%', 'f', 't', 'G', 'gg' }) do
+  top[key] = true
+end
+
 function M.filter(mapping)
   local mode_prefixes = prefixes[mapping.mode]
   if not mode_prefixes then return true end
@@ -12,7 +33,14 @@ function M.filter(mapping)
   -- Mini.ai's prefix mappings always read another key. Represent them as
   -- groups in WhichKey's tree so its mapping timeout cannot skip the submenu.
   local callback = mode_prefixes[mapping.lhs]
-  return not callback or mapping.callback ~= callback
+  if callback and mapping.callback == callback then return false end
+  if mapping.mode ~= 'o' then return true end
+  local object = mapping.lhs:match('^[ia](.)$')
+  if object then
+    return native_objects[object] ~= nil or ai_objects[object] ~= nil
+      or object == 'F' or object == '='
+  end
+  return top[mapping.lhs] == true
 end
 
 function M.priority(item)
@@ -25,26 +53,11 @@ function M.priority(item)
   return 3
 end
 
-local native_objects = {
-  w = 'Word', W = 'WORD', s = 'Sentence', p = 'Paragraph', B = '{} block',
-  ['('] = '() block', [')'] = '() block',
-  ['['] = '[] block', [']'] = '[] block',
-  ['{'] = '{} block', ['}'] = '{} block',
-  ['<'] = '<> block', ['>'] = '<> block',
-  ['"'] = 'Double quotes', ["'"] = 'Single quotes', ['`'] = 'Backticks',
-  b = '() block', t = 'Tag',
-}
-
-local ai_objects = {
-  a = 'Argument', b = 'Bracket pair', f = { 'Function call', 'Call arguments' },
-  q = 'Quote pair', t = 'Tag', ['?'] = 'Prompt for delimiters',
-  ['_'] = 'Underscore-delimited text',
-}
-
 function M.setup_textobjects(config, descriptions)
-  local objects = vim.tbl_extend('force', native_objects, ai_objects)
+  local all_native = vim.tbl_extend('force', other_native_objects, native_objects)
+  local objects = vim.tbl_extend('force', all_native, other_ai_objects, ai_objects)
   for id, spec in pairs(config.custom_textobjects) do
-    objects[id] = spec ~= false and (descriptions[id] or 'Custom text object') or native_objects[id]
+    objects[id] = spec ~= false and (descriptions[id] or 'Custom text object') or all_native[id]
   end
 
   local spec = { mode = selection_modes, preset = true }
