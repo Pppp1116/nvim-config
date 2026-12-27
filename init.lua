@@ -141,7 +141,15 @@ require('lazy').setup({
   },
 
   -- Editing, syntax highlighting, and structural navigation.
-  { 'nvim-mini/mini.pairs', version = false, opts = {} },
+  {
+    'nvim-mini/mini.pairs',
+    version = false,
+    config = function()
+      require('mini.pairs').setup()
+      -- Preserve native single-character Backspace, even inside empty pairs.
+      vim.keymap.del('i', '<BS>')
+    end,
+  },
   { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
   {
     'nvim-mini/mini.surround',
