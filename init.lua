@@ -636,13 +636,6 @@ map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
 map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
 map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
-map('n', '<leader>fr', '<cmd>Telescope oldfiles cwd_only=true<cr>', { desc = 'Recent files' })
-if vim.fn.has('nvim-0.12') == 1 then
-  vim.cmd.packadd('nvim.undotree')
-  map('n', '<leader>uu', function()
-    require('undotree').open({ command = 'botright 12new' })
-  end, { desc = 'Undo tree' })
-end
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })

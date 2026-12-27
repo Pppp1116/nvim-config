@@ -20,8 +20,6 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space ff | Find files by name |
 | Space fg / fb | Search project / switch buffers |
 | Space f. | Resume the previous Telescope search |
-| Space fr | Recent files in the current working directory |
-| Space uu | Toggle native undo tree (Neovim 0.12+) |
 | ]b / [b | Next / previous listed buffer |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
@@ -31,7 +29,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+O | Go back through file switches and definition jumps |
 | Tab (Normal mode) | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
-| Space fs / fw | Document / workspace symbols |
+| Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
