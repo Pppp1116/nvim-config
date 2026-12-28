@@ -25,8 +25,9 @@ press('<Esc>')
 press('@z')
 assert(api.nvim_get_current_line() == 'original changed played', 'existing macro playback broke')
 for _, mode in ipairs({ 'n', 'i', 'x' }) do
-  assert(vim.fn.maparg('<C-z>', mode, false, true).rhs == '<Cmd>wqall<CR>'
-    or vim.fn.maparg('<C-z>', mode):lower() == '<cmd>wqall<cr>', 'save-quit mapping missing: ' .. mode)
+  local binding = vim.fn.maparg('<C-z>', mode, false, true)
+  assert(binding.callback == require('save_quit').run and binding.desc == 'Save all and quit',
+    'save-quit mapping missing: ' .. mode)
 end
 vim.fn.delete(file)
 print('Macro recording disabled, existing replay and undo/redo passed')

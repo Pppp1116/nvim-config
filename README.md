@@ -25,7 +25,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | ]b / [b | Next / previous listed buffer |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
-| Ctrl+Z (Normal, Insert, Visual) | Save all and quit using :wqall (does not force exit on write errors) |
+| Ctrl+Z (Normal, Insert, Visual) | Save all and quit; ask before ending running terminal jobs (never discard unsaved buffers) |
 | u / U | Undo / redo |
 | q (Normal, Visual) | Macro recording disabled; existing macros can still be played with @register |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
@@ -39,7 +39,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Tab (Normal mode) | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (compact workspace dropdown; `fr` reserved for project search and replace) |
-| Space rn / ra | Rename symbol / code action |
+| Space rn / ra | Rename symbol / code action (searchable selector for ungrouped choices) |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
 | Space cv (LLVM IR) | Validate current buffer with `llvm-as` |
@@ -49,7 +49,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space xw | Toggle warning text, signs, and underlines in the editor. Warnings stay in the diagnostic list and popup. |
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
-| Ctrl+Space | Open completion |
+| Ctrl+Space | Open completion or toggle its documentation |
 | Down / Up | Next / previous completion suggestion |
 | Alt+Up / Alt+Down (Insert mode) | Close completion and move the cursor one line |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
@@ -58,6 +58,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Down / Up in Telescope | Next / previous result |
 | Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
 | Ctrl+E / Esc in Telescope | Close the picker |
+| Esc in Snacks | Close the picker in Normal or Insert mode |
 | Enter in Telescope | Open the selected result |
 | Ctrl+D / Ctrl+U with documentation or diagnostics open | Scroll the popup from the editor |
 | Esc with documentation or diagnostics open | Close the popup and return to the editor |
@@ -210,15 +211,15 @@ Accept a Rust LSP suggestion with Tab. This inserts the symbol and, when needed,
 its use statement. Enter inserts a newline instead. For an unresolved name, Space ra can offer an
 import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
-60 columns by 12 rows. Signature help appears while entering function arguments.
+60 columns by 12 rows and is shown on demand with Ctrl+Space. Signature help appears while entering function arguments and leaves completed Rust generic arguments.
 Each source window has a top bar with its path relative to the nearest Git or Sapling root and, when
 the language server supplies document symbols, its namespace, type and current
 function. Without a repository root, the path is relative to the working directory when possible.
 Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
-Inactive splits have slightly darker backgrounds. Matching brackets use a peach
+Splitting/resizing keeps each window's cursor on its original line, rather than moving it to keep the screen contents fixed. Inactive splits have slightly darker backgrounds. Matching brackets use a peach
 highlight, and inlay hints use muted text without a separate background.
-Parameter labels are more subdued than inferred types. The Focus palette
+Parameter labels are more subdued than inferred types. Rust iterator-chain hints are disabled; ordinary type and parameter hints remain enabled. The Focus palette
 uses cool periwinkle keywords (normal weight), muted types, modules and
 punctuation, blue functions, and neutral variables. Space uh toggles the hints for the
 current buffer. Parameter-name hints stay before the Insert-mode cursor; type

@@ -28,7 +28,7 @@ vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.splitright = true
 vim.opt.splitbelow = true
-vim.opt.splitkeep = 'screen'
+vim.opt.splitkeep = 'cursor'
 vim.opt.jumpoptions:append('view')
 vim.opt.scrolloff = 8
 vim.opt.wrap = false
@@ -316,7 +316,15 @@ require('lazy').setup({
   -- Project search and file browsing.
   {
     'folke/snacks.nvim',
-    opts = { picker = { sources = {
+    init = function()
+      -- Lazy-load the same UI selector from its first use.
+      vim.ui.select = function(items, opts, on_choice)
+        return require('snacks').picker.select(items, opts, on_choice)
+      end
+    end,
+    opts = { picker = { win = { input = { keys = {
+      ['<Esc>'] = { 'close', mode = { 'n', 'i' } },
+    } } }, sources = {
       smart = { confirm = require('snacks_navigation').confirm },
       files = { confirm = require('snacks_navigation').confirm },
     } } },
@@ -464,7 +472,7 @@ require('lazy').setup({
           draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'source_name' } },
             components = { label = { width = { max = 36 } }, kind = { width = { max = 10 } },
               source_name = { width = { max = 7 } } } } },
-        documentation = { auto_show = true, auto_show_delay_ms = 300,
+        documentation = { auto_show = false, auto_show_delay_ms = 300,
           window = { max_width = 60, max_height = 12, border = 'rounded' } },
         ghost_text = { enabled = false },
       },
@@ -512,7 +520,7 @@ require('lazy').setup({
             procMacro = { enable = true },
             workspace = { symbol = { search = { kind = 'all_symbols', limit = 512, excludeImports = true } } },
             diagnostics = { enable = true, experimental = { enable = false } },
-            inlayHints = { closingBraceHints = { enable = false } },
+            inlayHints = { closingBraceHints = { enable = false }, chainingHints = { enable = false } },
             completion = {
               autoimport = { enable = true },
               hideDeprecated = true,
@@ -611,7 +619,7 @@ local map = vim.keymap.set
 -- Prevent accidental macro recording; existing register playback stays native.
 map({ 'n', 'x' }, 'q', '<Nop>', { desc = 'Disable macro recording' })
 map('n', 'U', '<C-r>', { desc = 'Redo' })
-map({ 'n', 'i', 'x' }, '<C-z>', '<cmd>wqall<cr>', { desc = 'Save all and quit' })
+map({ 'n', 'i', 'x' }, '<C-z>', require('save_quit').run, { desc = 'Save all and quit' })
 map({ 'n', 'x', 'o' }, '<Home>', '^', { desc = 'Go to first non-whitespace character' })
 map('i', '<Home>', function()
   if vim.bo.buftype ~= '' then return '<Home>' end
@@ -765,6 +773,7 @@ end, { desc = 'Format and save file' })
 vim.diagnostic.config({ severity_sort = true, update_in_insert = false,
   underline = { severity = { vim.diagnostic.severity.WARN, vim.diagnostic.severity.INFO, vim.diagnostic.severity.HINT } },
   virtual_text = inline_diagnostic_options, float = { border = 'rounded', focus = false } })
+require('rust_signature').setup()
 require('rust_diagnostics').setup()
 require('diagnostic_display').setup()
 require('mark_signs').setup()
