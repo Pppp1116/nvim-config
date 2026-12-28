@@ -201,8 +201,8 @@ ties. Fuzzy matching allows zero typos and ignores recent use and nearby words.
 Deprecated Rust suggestions are hidden, and completion docs show full function
 signatures. Type-directed term search is disabled because the installed
 rust-analyzer panics while handling completion requests in this project.
-Accept a Rust LSP suggestion with Tab, or select it and press Enter. This inserts
-the symbol and its use statement. For an unresolved name, Space ra can offer an
+Accept a Rust LSP suggestion with Tab. This inserts the symbol and, when needed,
+its use statement. Enter inserts a newline instead. For an unresolved name, Space ra can offer an
 import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.
