@@ -123,10 +123,17 @@ require('lazy').setup({
       sections = {
         lualine_a = { { 'mode', fmt = require('snippet_display').format_mode } },
         lualine_b = {},
-        lualine_c = { { 'filename', path = 0 } },
+        lualine_c = { { 'filename', path = 0, fmt = function(value)
+          if vim.bo.buftype == 'terminal' and vim.b.user_fish_terminal then
+            local suffix = vim.bo.modified and ' [+]'
+              or ((not vim.bo.modifiable or vim.bo.readonly) and ' [-]' or '')
+            return 'fish' .. suffix
+          end
+          return value
+        end } },
         lualine_x = {
           { 'diagnostics', cond = function() return vim.diagnostic.is_enabled() end,
-            sources = { 'nvim_diagnostic' }, sections = { 'error', 'warn' },
+            sources = { require('rust_diagnostics').counts }, sections = { 'error', 'warn' },
             symbols = { error = 'E:', warn = 'W:' } },
         },
         lualine_y = { { 'filetype', cond = function() return vim.o.columns >= 80 end } },
@@ -654,14 +661,19 @@ end, { desc = 'Open web link or go to local declaration' })
 -- Bare :term starts Fish. Explicit commands use the configured shell.
 vim.api.nvim_create_user_command('Term', function(opts)
   local command = opts.args
+  local is_fish = false
   if command == '' then
     local fish = vim.fn.exepath('fish')
-    if fish ~= '' then command = 'exec ' .. vim.fn.shellescape(fish) end
+    if fish ~= '' then
+      command = 'exec ' .. vim.fn.shellescape(fish)
+      is_fish = true
+    end
   end
   vim.api.nvim_cmd({
     cmd = 'terminal', args = command == '' and {} or { command },
     bang = opts.bang, mods = opts.smods,
   }, {})
+  if is_fish and vim.bo.buftype == 'terminal' then vim.b.user_fish_terminal = true end
 end, { nargs = '*', bang = true, complete = 'shellcmd', desc = 'Open an interactive Fish terminal' })
 map('ca', 'term', function()
   if vim.fn.getcmdtype() == ':' and vim.fn.getcmdline():match('^%s*term$') then return 'Term' end
@@ -753,6 +765,7 @@ end, { desc = 'Format and save file' })
 vim.diagnostic.config({ severity_sort = true, update_in_insert = false,
   underline = { severity = { vim.diagnostic.severity.WARN, vim.diagnostic.severity.INFO, vim.diagnostic.severity.HINT } },
   virtual_text = inline_diagnostic_options, float = { border = 'rounded', focus = false } })
+require('rust_diagnostics').setup()
 require('diagnostic_display').setup()
 require('mark_signs').setup()
 require('ui').setup()
@@ -764,7 +777,10 @@ vim.api.nvim_create_autocmd('LspAttach', {
   group = lsp_group,
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
-    if client then require('lsp_edit_guard').attach(client) end
+    if client then
+      require('lsp_edit_guard').attach(client)
+      require('rust_diagnostics').attach(client)
+    end
     if client and client.server_capabilities.documentSymbolProvider
       and client:supports_method('textDocument/documentSymbol', event.buf) then
       require('ui').attach_context(client, event.buf)

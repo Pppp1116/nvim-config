@@ -211,6 +211,8 @@ local function highlights()
     vim.api.nvim_set_hl(0, 'TelescopeResultsComment', { fg = palette.overlay1 })
 
     -- Keep diagnostic messages visible without tinted blocks or italics.
+    -- A single marked delimiter, never an underline or tinted inline message.
+    vim.api.nvim_set_hl(0, 'UserUnclosedDelimiter', { fg = palette.red, bg = '#56323d' })
     local diagnostic_colors = { Error = palette.red, Warn = '#d4b68a',
       Info = palette.sky, Hint = palette.overlay1 }
     for kind, color in pairs(diagnostic_colors) do

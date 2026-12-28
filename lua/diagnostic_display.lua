@@ -27,6 +27,7 @@ function M.setup()
   vim.keymap.set('n', '<leader>xw', function()
     warnings_hidden = not warnings_hidden
     vim.diagnostic.config(warnings_hidden and without_warnings or normal)
+    require('rust_diagnostics').warning_filter(warnings_hidden)
   end, { desc = 'Toggle inline warnings' })
 end
 

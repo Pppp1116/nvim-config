@@ -139,7 +139,10 @@ The current search match uses bold dark text on yellow. Other matches use
 yellow text on a muted background. Trailing spaces and tabs have a red
 underline, and splits use brighter separators.
 Errors use inline messages and gutter signs, without an underline. Other diagnostic
-underlines remain enabled.
+underlines remain enabled. Rust diagnostics combine verified duplicate
+rust-analyzer/rustc reports for the inline display and status count, mark the compiler-identified unmatched opening
+delimiter, and show actual bracket characters rather than parser token names.
+The diagnostic popup, list, native jumps and code actions keep the original reports.
 
 ## Terminal and diagnostic navigation
 
