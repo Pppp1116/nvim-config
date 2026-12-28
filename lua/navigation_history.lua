@@ -211,6 +211,44 @@ function M.definition(request)
   end })
 end
 
+-- clangd's upstream command edits a raw filename in whichever window is
+-- current when its asynchronous response arrives. Use the same literal,
+-- swap-aware buffer opening as definition navigation instead.
+function M.switch_source_header()
+  local from = location()
+  local client = vim.lsp.get_clients({ bufnr = from.buf, name = 'clangd' })[1]
+  if not client then return end
+  definition_generation = definition_generation + 1
+  local generation = definition_generation
+  local changedtick = api.nvim_buf_get_changedtick(from.buf)
+  client:request('textDocument/switchSourceHeader', vim.lsp.util.make_text_document_params(from.buf),
+    function(err, uri)
+      if generation ~= definition_generation or api.nvim_get_current_win() ~= from.win
+        or api.nvim_get_current_buf() ~= from.buf or api.nvim_get_mode().mode ~= 'n'
+        or api.nvim_buf_get_changedtick(from.buf) ~= changedtick then return end
+      if err or type(uri) ~= 'string' or not vim.startswith(uri, 'file:') then
+        vim.notify(err and (err.message or tostring(err)) or 'Corresponding source/header not found',
+          vim.log.levels.INFO)
+        return
+      end
+      local buf = vim.uri.to_buf(uri)
+      if buf == from.buf then return end
+      local origin = location()
+      local pending = leaving
+      replaying = true
+      local ok, shown = pcall(show_buffer, buf)
+      replaying = false
+      if not ok or not shown then
+        leaving = pending
+        if not ok then vim.notify(tostring(shown), vim.log.levels.ERROR) end
+        return
+      end
+      leaving = nil
+      vim.bo[buf].buflisted = true
+      record(origin)
+    end, from.buf)
+end
+
 local function restore(target)
   leaving = nil
   if api.nvim_win_is_valid(target.win) and api.nvim_win_get_buf(target.win) == target.buf then

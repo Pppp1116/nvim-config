@@ -822,7 +822,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
       bind('<leader>ra', '<cmd>RustLsp codeAction<cr>', 'Rust code actions', 'rust-analyzer',
         { vim.lsp.buf.code_action, 'Code action' })
     elseif client and client.name == 'clangd' then
-      bind('<leader>ch', '<cmd>LspClangdSwitchSourceHeader<cr>', 'Switch C/C++ source and header', 'clangd')
+      bind('<leader>ch', navigation.switch_source_header, 'Switch C/C++ source and header', 'clangd')
     end
   end,
 })
