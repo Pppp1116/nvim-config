@@ -38,7 +38,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+O | Go back through file switches and definition jumps |
 | Tab (Normal mode) | Go forward through file switches and definition jumps |
 | gri / grt | Implementation / type definition |
-| Space fs / fw | Document / workspace symbols (`fr` is reserved for project search and replace) |
+| Space fs / fw | Document / workspace symbols (compact workspace dropdown; `fr` reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
 | Space ch (C/C++) | Switch between source and header with clangd |
@@ -247,7 +247,8 @@ known working directory. It does not open hidden source files or create swap
 files to initialize the server. Opening Rust files attaches them to that same
 workspace client. Workspace symbol search (Space fw) works before opening a
 source file, waits asynchronously for initial indexing, and includes functions
-and other symbol kinds with up to 512 results per Rust request. Other language
+and other symbol kinds with up to 512 results per Rust request. Workspace search
+shows the symbol kind, name and dimmed path:line in a compact dropdown. Other language
 servers still attach normally to their supported source filetypes.
 Telescope shows filenames first, muted directory paths, and icons from MiniIcons;
 its responsive layout keeps the prompt and best matches at the top.

@@ -50,7 +50,60 @@ local function open_picker(buf, project_client)
   local finders = require('telescope.finders')
   local actions = require('telescope.actions')
   local channel = require('plenary.async.control').channel
-  local opts = { bufnr = buf }
+  local opts = require('telescope.themes').get_dropdown({
+    bufnr = buf, previewer = false,
+    layout_config = {
+      width = function(_, columns)
+        return math.min(columns, math.max(58, math.min(100, math.floor(columns * 0.64))))
+      end,
+      height = function(_, _, lines) return math.min(lines, math.max(10, math.floor(lines * 0.5))) end,
+    },
+  })
+  -- Preserve the native entry's filename, byte column, symbol name and
+  -- selection metadata. Only change how the entry is presented.
+  local kinds = { Function = 'fn', Method = 'fn', Struct = 'struct', Enum = 'enum',
+    Interface = 'trait', TypeParameter = 'type', Constant = 'const',
+    EnumMember = 'variant', Field = 'field', Variable = 'var', Module = 'mod',
+    Class = 'class', Namespace = 'ns', Constructor = 'ctor', Property = 'prop',
+    Package = 'pkg', Operator = 'op', Boolean = 'bool' }
+  local base = project_client and project_client.root_dir or vim.fn.getcwd()
+  local original_entry = require('telescope.make_entry').gen_from_lsp_symbols(opts)
+  local function shorten(text, width, left)
+    if vim.fn.strdisplaywidth(text) <= width then return text end
+    if width <= 1 then return '…' end
+    local chars = vim.fn.strchars(text)
+    while vim.fn.strdisplaywidth(text) > width - 1 do
+      chars = chars - 1
+      text = vim.fn.strcharpart(text, left and 1 or 0, chars)
+    end
+    return left and ('…' .. text) or (text .. '…')
+  end
+  local function make_entry(item)
+    local entry = original_entry(item)
+    local kind = kinds[entry.symbol_type] or entry.symbol_type:lower()
+    local name = entry.symbol_name
+    local path = paths.relative(base, entry.filename) or entry.filename
+    path = path .. ':' .. entry.lnum
+    entry.ordinal = name .. ' ' .. path .. ' ' .. kind
+    entry.display = function(_, picker)
+      local width = math.max(12, api.nvim_win_get_width(picker.results_win) - #picker.selection_caret)
+      local kind_width = math.min(7, math.max(3, math.floor(width / 5)))
+      local name_width = math.max(4, math.floor((width - kind_width - 2) * 0.46))
+      local path_width = math.max(1, width - kind_width - name_width - 2)
+      local function pad(text, size)
+        return text .. string.rep(' ', math.max(0, size - vim.fn.strdisplaywidth(text)))
+      end
+      local first = pad(shorten(kind, kind_width), kind_width)
+      local second = pad(shorten(name, name_width), name_width)
+      local last = shorten(path, path_width, true)
+      return first .. ' ' .. second .. ' ' .. last, {
+        { { 0, #first }, '@keyword' },
+        { { #first + 1, #first + 1 + #second }, 'Normal' },
+        { { #first + #second + 2, #first + #second + 2 + #last }, 'TelescopeResultsComment' },
+      }
+    end
+    return entry
+  end
   local abort_pending, prompt_buffer, pending_text
 
   local function query(prompt)
@@ -141,12 +194,12 @@ local function open_picker(buf, project_client)
   end
 
   pickers.new(opts, {
-    prompt_title = project_client and 'Rust Workspace Symbols' or 'LSP Dynamic Workspace Symbols',
+    prompt_title = 'Workspace symbols',
     finder = finders.new_dynamic({
-      entry_maker = require('telescope.make_entry').gen_from_lsp_symbols(opts),
+      entry_maker = make_entry,
       fn = query,
     }),
-    previewer = config.qflist_previewer(opts),
+    previewer = false,
     sorter = config.generic_sorter(opts),
     attach_mappings = function(prompt_buf, map)
       prompt_buffer = prompt_buf

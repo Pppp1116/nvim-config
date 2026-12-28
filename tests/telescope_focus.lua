@@ -144,7 +144,20 @@ local function run()
     end, 'workspace search did not return correct project: ' .. expect)
     return buf
   end
-  close(search('needle_local'))
+  for _, width in ipairs({ 80, 160 }) do
+    vim.o.columns = width
+    local prompt = search('needle_local')
+    local picker = state.get_current_picker(prompt)
+    assert(picker.layout_strategy == 'center' and not picker.preview_win, 'workspace picker is not compact')
+    local symbol_entry = state.get_selected_entry()
+    local symbol_display, hls = symbol_entry.display(symbol_entry, picker)
+    assert(symbol_display:find('fn', 1, true) == 1 and symbol_display:find('needle_local', 1, true),
+      'symbol kind and name are not first')
+    assert(symbol_display:find('target.txt:1', 1, true), 'symbol path/line missing')
+    assert(hls[1][2] == '@keyword' and hls[3][2] == 'TelescopeResultsComment', 'symbol display colors')
+    assert(vim.fn.strdisplaywidth(symbol_display) + #picker.selection_caret <= api.nvim_win_get_width(picker.results_win))
+    close(prompt)
+  end
   require('oil').open(root .. '/src')
   wait_for(function() return vim.bo.filetype == 'oil' end, 'Oil did not open')
   local oil = api.nvim_get_current_buf()
