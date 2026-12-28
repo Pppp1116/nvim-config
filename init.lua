@@ -619,8 +619,6 @@ require('lazy').setup({
 local map = vim.keymap.set
 local native_multicursor = vim.fn.has('nvim-0.13') == 1 and require('native_multicursor') or nil
 if native_multicursor then native_multicursor.setup() end
--- Prevent accidental macro recording; existing register playback stays native.
-map({ 'n', 'x' }, 'q', '<Nop>', { desc = 'Disable macro recording' })
 map('n', 'U', '<C-r>', { desc = 'Redo' })
 map({ 'n', 'i', 'x' }, '<C-z>', require('save_quit').run, { desc = 'Save all and quit' })
 map({ 'n', 'x', 'o' }, '<Home>', '^', { desc = 'Go to first non-whitespace character' })

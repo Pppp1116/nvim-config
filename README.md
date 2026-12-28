@@ -27,7 +27,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Ctrl+Z (Normal, Insert, Visual) | Save all and quit; ask before ending running terminal jobs (never discard unsaved buffers) |
 | u / U | Undo / redo |
-| q (Normal, Visual) | Macro recording disabled; existing macros can still be played with @register |
+| q{register}, q, @register | Start recording a macro, stop recording, replay |
+| `:normal` / `:normal!` | Execute Normal-mode commands with / without mappings; accepts a line range |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | d / D / c / C / x | Delete or change without replacing your unnamed register; an explicit named register still works |
