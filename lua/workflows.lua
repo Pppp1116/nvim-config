@@ -159,13 +159,33 @@ function M.save_all()
   return true
 end
 
-local function source_location(text)
-  -- Keep spaces inside filenames; only trim diagnostic prefixes and outer padding.
-  text = text:gsub('\27%[[%d;]*m', '')
-  text = text:gsub('^%s*%-%->%s*', ''):gsub('^%s*:::%s*', '')
-  text = vim.trim(text)
-  -- Rust panic headers put a thread name (and sometimes ID) before the path.
-  text = text:gsub('^thread%s+.-%s+panicked at%s+', '')
+local function resolve_source_path(path, list)
+  local start = current_path()
+  local root = vim.fs.root(start, '.git') or root_for_path(start)
+  local filename = path
+  if not path:match('^/') then
+    local cwd = terminal_cwd()
+    local candidates = {}
+    local context = list and list.context
+    if type(context) == 'table' and type(context.cwd) == 'string' and vim.fn.isdirectory(context.cwd) == 1 then
+      table.insert(candidates, context.cwd)
+    end
+    if cwd then
+      table.insert(candidates, cwd)
+      local project = vim.fs.root(cwd, '.git') or root_for_path(cwd)
+      if project then table.insert(candidates, project) end
+    end
+    table.insert(candidates, root)
+    table.insert(candidates, vim.fn.getcwd())
+    for _, dir in ipairs(candidates) do
+      local candidate = vim.fs.joinpath(dir, path)
+      if vim.fn.filereadable(candidate) == 1 then filename = candidate; break end
+    end
+  end
+  return filename
+end
+
+local function parse_source_location(text)
   local path, line, column = text:match('^(.-)|(%d+)%s+col%s+(%d+)|')
   if not path then path, line, column = text:match('^(.-)|(%d+)|%s*(%d+)') end
   if not path then path, line, column = text:match('^(.-):(%d+):(%d+)%f[%s:%z,%)%]]') end
@@ -181,6 +201,28 @@ local function source_location(text)
   end
   line, column = tonumber(line), tonumber(column) or 1
   if path ~= '' and line and line > 0 and column > 0 then return path, line, column end
+end
+
+local function source_location(text)
+  -- Keep spaces inside filenames; only trim diagnostic prefixes and outer padding.
+  text = text:gsub('\27%[[%d;]*m', '')
+  text = text:gsub('^%s*%-%->%s*', ''):gsub('^%s*:::%s*', '')
+  text = vim.trim(text)
+  local py, pyline = text:match('^File "([^"]+)", line (%d+)')
+  if py and tonumber(pyline) > 0 then return py, tonumber(pyline), 1 end
+
+  -- Rust panic headers put a thread name (and sometimes ID) before the path.
+  text = text:gsub('^thread%s+.-%s+panicked at%s+', '')
+  local stripped = text:gsub('^.-%f[%w]at%s+([^%s:]+:%d+)', '%1')
+  if stripped ~= text then
+    -- A real filename can itself contain " at ". Prefer that exact path.
+    local path, line, column = parse_source_location(text)
+    if path and vim.fn.filereadable(resolve_source_path(path, current_list())) == 1 then
+      return path, line, column
+    end
+    return parse_source_location(stripped)
+  end
+  return parse_source_location(text)
 end
 
 local function diagnostic_heading(text)
@@ -281,28 +323,7 @@ function M.jump_to_compiler_location(reuse_source_window)
   end
 
   ::open_location::
-  local start = current_path()
-  local root = vim.fs.root(start, '.git') or root_for_path(start)
-  local filename = path
-  if not path:match('^/') then
-    local cwd = terminal_cwd()
-    local candidates = {}
-    local context = list and list.context
-    if type(context) == 'table' and type(context.cwd) == 'string' and vim.fn.isdirectory(context.cwd) == 1 then
-      table.insert(candidates, context.cwd)
-    end
-    if cwd then
-      table.insert(candidates, cwd)
-      local project = vim.fs.root(cwd, '.git') or root_for_path(cwd)
-      if project then table.insert(candidates, project) end
-    end
-    table.insert(candidates, root)
-    table.insert(candidates, vim.fn.getcwd())
-    for _, dir in ipairs(candidates) do
-      local candidate = vim.fs.joinpath(dir, path)
-      if vim.fn.filereadable(candidate) == 1 then filename = candidate; break end
-    end
-  end
+  local filename = resolve_source_path(path, list)
   if not loaded_source(target_buf) and vim.fn.filereadable(filename) == 0 then
     vim.notify('Source file not found: ' .. path, vim.log.levels.WARN)
     return
