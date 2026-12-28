@@ -29,6 +29,30 @@ local function run()
   eq(source, vim.fn.readfile(file))
   vim.cmd.cclose()
 
+  -- Native quickfix mappings handle numeric counts, unlike plain command maps.
+  for key, desc in pairs({ [']q'] = ':cnext', ['[q'] = ':cprevious' }) do
+    local mapping = vim.fn.maparg(key, 'n', false, true)
+    eq(desc, mapping.desc)
+    assert(type(mapping.callback) == 'function')
+  end
+  vim.fn.setqflist({}, ' ', { items = {
+    { bufnr = code, lnum = 1, col = 1, text = 'first' },
+    { bufnr = code, lnum = 2, col = 1, text = 'second' },
+    { bufnr = code, lnum = 3, col = 1, text = 'third' },
+  } })
+  vim.cmd.cfirst()
+  api.nvim_feedkeys('2]q', 'mx', false)
+  eq(3, vim.fn.getqflist({ idx = 0 }).idx)
+  eq({ 3, 0 }, api.nvim_win_get_cursor(0))
+  api.nvim_feedkeys('2[q', 'mx', false)
+  eq(1, vim.fn.getqflist({ idx = 0 }).idx)
+  eq({ 1, 0 }, api.nvim_win_get_cursor(0))
+  api.nvim_feedkeys(']q', 'mx', false)
+  eq(2, vim.fn.getqflist({ idx = 0 }).idx)
+  api.nvim_feedkeys('[q', 'mx', false)
+  eq(1, vim.fn.getqflist({ idx = 0 }).idx)
+  assert(vim.bo[code].modified)
+
   -- A Rust compiler reports character columns; LSP list entries are already
   -- byte offsets, including when a multibyte character precedes the target.
   local byte = assert(source[2]:find('foo', 1, true))

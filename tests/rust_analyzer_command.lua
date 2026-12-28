@@ -40,13 +40,19 @@ local ok, err = xpcall(function()
   local server = vim.g.rustaceanvim.server
   local defaults = server.default_settings
   local function search(settings) return settings['rust-analyzer'].workspace.symbol.search end
-  assert(search(defaults).kind == 'all_symbols' and search(defaults).limit == 512)
+  assert(search(defaults).kind == 'all_symbols' and search(defaults).limit == 512
+    and search(defaults).excludeImports == true)
   assert(vim.deep_equal(server.settings(root, defaults), defaults))
   vim.fn.writefile({ vim.json.encode({
     ['rust-analyzer'] = { workspace = { symbol = { search = { limit = 64 } } } },
   }) }, root .. '/rust-analyzer.json')
   local overrides = search(server.settings(root, defaults))
-  assert(overrides.kind == 'all_symbols' and overrides.limit == 64)
+  assert(overrides.kind == 'all_symbols' and overrides.limit == 64 and overrides.excludeImports == true)
+  vim.fn.writefile({ vim.json.encode({
+    ['rust-analyzer'] = { workspace = { symbol = { search = { excludeImports = false } } } },
+  }) }, root .. '/rust-analyzer.json')
+  assert(search(server.settings(root, defaults)).excludeImports == false)
+  assert(search(defaults).excludeImports == true, 'project override mutated defaults')
   assert(search(defaults).limit == 512, 'project override mutated defaults')
 end, debug.traceback)
 vim.fn.executable, vim.system, vim.notify = executable, system, notify

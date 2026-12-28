@@ -476,9 +476,6 @@ function M.setup()
   vim.api.nvim_create_autocmd({ 'FocusGained', 'TermClose' }, {
     group = group, callback = function() vim.cmd('checktime') end,
   })
-  local map = vim.keymap.set
-  map('n', ']q', '<cmd>cnext<cr>', { desc = 'Next quickfix error' })
-  map('n', '[q', '<cmd>cprevious<cr>', { desc = 'Previous quickfix error' })
 end
 
 return M
