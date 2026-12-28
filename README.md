@@ -69,7 +69,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
-| `:term` | Open the interactive Fish terminal |
+| `:term` | Open or reuse this window’s interactive Fish terminal |
 | `jk` or Ctrl+\ then Ctrl+N (terminal) | Enter Normal mode to navigate terminal output |
 | Ctrl+\ then r then `"` (terminal) | Paste the unnamed register. Use a register name such as `a` to paste from it. |
 | Ctrl+D at an empty shell prompt | Exit the shell |
@@ -170,9 +170,12 @@ destination buffers before making changes; resolve a conflicting file before ret
 Search selections preserve the source cursor when a swap conflict is cancelled.
 Run `nvim -r path/to/file` to recover unsaved edits after a crash. Unmodified
 buffers reload after external changes, including branch switches. Checks run on
-focus and terminal exit. Use `:term` for an interactive Fish terminal and
-Ctrl+D at an empty prompt to exit the shell. Press `jk` to inspect terminal
-output in Normal mode. Ctrl+\ followed by Ctrl+N is the native fallback.
+focus and terminal exit. Bare `:term` reuses the running Fish terminal associated
+with the current window, independent of the source file. A new window reuses an
+abandoned hidden managed shell in the same tab, or starts a new one. It never
+changes an existing shell’s working directory or takes another live window’s
+terminal. Exited shells are replaced; Ctrl+D at an empty prompt exits the shell.
+Press `jk` to inspect terminal output in Normal mode. Ctrl+\ followed by Ctrl+N is the native fallback.
 Escape goes to the terminal program. Neovim's shell commands and the full
 `:terminal` command use POSIX sh.
 Ordinary yanks, deletes, and changes use Vim's internal registers.

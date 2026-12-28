@@ -669,27 +669,12 @@ map('n', 'gd', function()
   end
 end, { desc = 'Open web link or go to local declaration' })
 
--- Bare :term starts Fish. Explicit commands use the configured shell.
-vim.api.nvim_create_user_command('Term', function(opts)
-  local command = opts.args
-  local is_fish = false
-  if command == '' then
-    local fish = vim.fn.exepath('fish')
-    if fish ~= '' then
-      command = 'exec ' .. vim.fn.shellescape(fish)
-      is_fish = true
-    end
-  end
-  vim.api.nvim_cmd({
-    cmd = 'terminal', args = command == '' and {} or { command },
-    bang = opts.bang, mods = opts.smods,
-  }, {})
-  if is_fish and vim.bo.buftype == 'terminal' then vim.b.user_fish_terminal = true end
-end, { nargs = '*', bang = true, complete = 'shellcmd', desc = 'Open an interactive Fish terminal' })
+-- Bare :term reuses this window's interactive shell. Explicit commands are native.
+require('window_terminal').setup()
 map('ca', 'term', function()
   if vim.fn.getcmdtype() == ':' and vim.fn.getcmdline():match('^%s*term$') then return 'Term' end
   return 'term'
-end, { expr = true, desc = 'Use the Fish terminal for :term' })
+end, { expr = true, desc = 'Open or reuse the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
 map('t', 'jj', 'jj', { remap = false, desc = 'Send jj to terminal immediately' })
 for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-.*+:%#/_'):gmatch('.') do
