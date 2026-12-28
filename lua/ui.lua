@@ -202,6 +202,11 @@ local function highlights()
 
   if vim.g.colors_name == 'catppuccin-mocha' then
     -- Search matches share the Focus keyword color; directory context is quiet.
+    -- Keep symbol and path colors on the selected row. A cool background
+    -- and the existing icy caret distinguish selection without bold text.
+    vim.api.nvim_set_hl(0, 'TelescopeSelection', { bg = '#30384a' })
+    vim.api.nvim_set_hl(0, 'TelescopeSelectionCaret', { fg = '#9cace7', bg = '#30384a' })
+    vim.api.nvim_set_hl(0, 'TelescopePromptPrefix', { fg = '#9cace7' })
     vim.api.nvim_set_hl(0, 'TelescopeMatching', { fg = '#9cace7' })
     vim.api.nvim_set_hl(0, 'TelescopeResultsComment', { fg = palette.overlay1 })
 
