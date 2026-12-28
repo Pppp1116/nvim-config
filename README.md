@@ -232,8 +232,10 @@ checks from `llvm-as`.
 Ctrl+S and `:w` save the current buffer. In Oil, `jk`, Ctrl+S, and `:w`
 open a confirmation for pending filesystem edits. Space w saves modified named
 files and leaves pending Oil changes for review in Oil. Space cf waits up to one second per
-formatter and saves the result. Visual Multi uses its default backslash leader.
-Esc exits multicursor mode.
+formatter and saves the result. Neovim 0.13 uses native multicursors with atomic
+undo/redo: Ctrl+N selects matches, Ctrl+Up/Down adds cursors, and Esc clears
+them. Native advanced commands are documented in :help multicursor. Older
+Neovim versions retain vim-visual-multi and its default backslash leader.
 Inline diagnostics stay visible and refresh after leaving Insert mode;
 `cargo check` diagnostics refresh after the save completes.
 

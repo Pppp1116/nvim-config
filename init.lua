@@ -153,6 +153,7 @@ require('lazy').setup({
   { 'SmiteshP/nvim-navic', opts = { icons = { enabled = false } } },
   {
     'mg979/vim-visual-multi',
+    cond = vim.fn.has('nvim-0.13') == 0, -- Native multicursors have atomic undo on 0.13.
     branch = 'master',
     keys = { { '<C-n>', mode = { 'n', 'x' } }, { '<C-Down>' }, { '<C-Up>' } },
     init = function() vim.g.VM_leader = '\\' end
@@ -616,6 +617,8 @@ require('lazy').setup({
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
+local native_multicursor = vim.fn.has('nvim-0.13') == 1 and require('native_multicursor') or nil
+if native_multicursor then native_multicursor.setup() end
 -- Prevent accidental macro recording; existing register playback stays native.
 map({ 'n', 'x' }, 'q', '<Nop>', { desc = 'Disable macro recording' })
 map('n', 'U', '<C-r>', { desc = 'Redo' })
@@ -740,7 +743,7 @@ map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })
 -- Let an open popup handle Escape and scrolling first.
 local popup = require('popup')
 map('n', '<Esc>', function()
-  if not popup.close() then vim.cmd.nohlsearch() end
+  if not popup.close() and not (native_multicursor and native_multicursor.clear()) then vim.cmd.nohlsearch() end
 end, { desc = 'Close documentation or diagnostic popup, or clear search highlighting' })
 map('n', '<C-d>', function() popup.scroll('<C-d>') end, { desc = 'Scroll popup or editor down' })
 map('n', '<C-u>', function() popup.scroll('<C-u>') end, { desc = 'Scroll popup or editor up' })
