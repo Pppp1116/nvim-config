@@ -206,9 +206,9 @@ its use statement. Enter inserts a newline instead. For an unresolved name, Spac
 import fix.
 The menu has at most 8 rows. Labels are capped at 36 columns, documentation at
 60 columns by 12 rows. Signature help appears while entering function arguments.
-Each source window has a top bar with its path relative to the Git root and, when
+Each source window has a top bar with its path relative to the nearest Git or Sapling root and, when
 the language server supplies document symbols, its namespace, type and current
-function. Without Git, the path is relative to the working directory when possible.
+function. Without a repository root, the path is relative to the working directory when possible.
 Long paths and symbol chains shorten to keep the filename and nearest function
 visible. Terminals, Oil, quickfix and other special windows have no top bar.
 Inactive splits have slightly darker backgrounds. Matching brackets use a peach
@@ -321,6 +321,27 @@ Neovim opens it as C++ by default; use `:setfiletype c` for a C header when need
 
 Rust toolchain binaries are added to Neovim's PATH. In a shell, use
 `source ~/.cargo/env` if Cargo is not on your PATH yet.
+
+### Completion recording
+
+Accepted completion menus are saved in `stdpath('state')/completion.jsonl`
+(usually `~/.local/state/nvim/completion.jsonl`). Run `:CompletionLogStatus`
+to see the unimported size, including batches left over from an interrupted
+import. Neovim warns once per session when the log exceeds 64 MiB. It keeps
+recording; it never deletes or truncates data just to enforce a size limit.
+
+To safely import recorded events into your existing CustomComplete database
+**without training or modifying model weights**, run this from that project's directory:
+
+```sh
+uv run python -c "from completition_ranker import load_database; load_database('database', refresh=True).close()"
+```
+
+The importer uses the logger's lock, transactions and deduplication to move
+events into the database and clear the imported batch. Keep the database if you
+want to train on those events later. Do not manually clear the raw log before
+importing. Total retained training data grows as you collect more; importing
+keeps the active JSONL file manageable.
 
 ### Static checks
 

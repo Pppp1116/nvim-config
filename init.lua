@@ -178,7 +178,11 @@ require('lazy').setup({
     config = function()
       local before = { neigh_pattern = '^[^\\][^%w_]' }
       require('mini.pairs').setup({
-        mappings = { ['('] = before, ['['] = before, ['{'] = before },
+        mappings = {
+          ['('] = before, ['['] = before, ['{'] = before,
+          ['"'] = before, ['`'] = before,
+          ["'"] = { neigh_pattern = '^[^%a\\][^%w_]' },
+        },
       })
       -- Preserve native single-character Backspace, even inside empty pairs.
       vim.keymap.del('i', '<BS>')

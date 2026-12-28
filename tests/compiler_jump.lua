@@ -26,6 +26,15 @@ local ok, err = xpcall(function()
   assert(vim.fn.jobwait({ job }, 2000)[1] == 0, 'compiler fixture did not finish')
   jump_from_terminal('error: test diagnostic')
 
+  -- A nested Sapling project must win over its enclosing Git repository.
+  vim.fn.mkdir(nested .. '/.sl', 'p')
+  vim.fn.mkdir(nested .. '/build', 'p')
+  vim.cmd.enew()
+  local sapling_job = vim.fn.jobstart({ 'sh', '-c', diagnostic },
+    { term = true, cwd = nested .. '/build' })
+  assert(sapling_job > 0 and vim.fn.jobwait({ sapling_job }, 2000)[1] == 0)
+  jump_from_terminal('error: test diagnostic')
+
   -- Modern Rust panic headers include the thread name and optional thread ID.
   for _, prefix in ipairs({ "thread 'main' (15707) panicked at ", "thread 'worker' panicked at " }) do
     vim.cmd.enew()

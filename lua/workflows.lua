@@ -50,7 +50,7 @@ function M.current_directory()
   return vim.fn.isdirectory(path) == 1 and path or nil
 end
 
--- Resolve relative diagnostic paths in non-Git compiler projects.
+-- Resolve relative diagnostic paths in projects without a VCS root.
 local function root_for_path(start)
   return vim.fs.root(start, { { 'Cargo.toml', 'CMakeLists.txt', 'Makefile' } }) or start
 end
@@ -161,7 +161,7 @@ end
 
 local function resolve_source_path(path, list)
   local start = current_path()
-  local root = vim.fs.root(start, '.git') or root_for_path(start)
+  local root = vim.fs.root(start, { { '.git', '.sl' } }) or root_for_path(start)
   local filename = path
   if not path:match('^/') then
     local cwd = terminal_cwd()
@@ -172,7 +172,7 @@ local function resolve_source_path(path, list)
     end
     if cwd then
       table.insert(candidates, cwd)
-      local project = vim.fs.root(cwd, '.git') or root_for_path(cwd)
+      local project = vim.fs.root(cwd, { { '.git', '.sl' } }) or root_for_path(cwd)
       if project then table.insert(candidates, project) end
     end
     table.insert(candidates, root)

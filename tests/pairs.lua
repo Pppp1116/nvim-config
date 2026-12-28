@@ -24,7 +24,7 @@ for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``' }) do
   press('i' .. open .. close .. 'x<Esc>')
   eq(pair .. 'x')
 end
-for _, pair in ipairs({ '()', '[]', '{}' }) do
+for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``' }) do
   local open = pair:sub(1, 1)
   for _, suffix in ipairs({ 'word', '2', '_name' }) do
     api.nvim_buf_set_lines(0, 0, -1, false, { suffix })
@@ -37,6 +37,10 @@ for _, pair in ipairs({ '()', '[]', '{}' }) do
   press('i' .. open .. '<Esc>')
   eq(pair .. ' ;')
 end
+reset()
+api.nvim_buf_set_lines(0, 0, -1, false, { "don" })
+press("A't<Esc>")
+eq("don't")
 reset()
 press('iabc<BS><Esc>')
 eq('ab')

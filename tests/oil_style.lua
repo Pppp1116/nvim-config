@@ -39,7 +39,8 @@ local function has_style(win)
 end
 
 local function run()
-  vim.fn.mkdir(root .. '/.git', 'p')
+  vim.fn.mkdir(vim.fs.dirname(root) .. '/.git', 'p')
+  vim.fn.mkdir(root .. '/.sl', 'p')
   vim.fn.mkdir(root .. '/src/child%dir', 'p')
   vim.fn.writefile({ 'source' }, root .. '/src/file.txt')
   vim.fn.writefile({ 'other' }, root .. '/src/child%dir/other.txt')

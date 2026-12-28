@@ -38,11 +38,11 @@ local function display_path(win, buf, name)
   local tabnr, winnr = unpack(vim.fn.win_id2tabwin(win))
   local cwd = vim.fn.getcwd(winnr, tabnr)
   if cached and cached.name == name and cached.cwd == cwd then return cached.path end
-  -- Cache the Git-root lookup even when no root exists, while allowing each
-  -- split's local directory to determine the non-Git relative path.
+  -- Cache the repository-root lookup even when no root exists, while allowing each
+  -- split's local directory to determine the non-repository relative path.
   local root
   if cached and cached.name == name then root = cached.root end
-  if root == nil then root = vim.fs.root(name, '.git') or false end
+  if root == nil then root = vim.fs.root(name, { { '.git', '.sl' } }) or false end
   local relative = literal_paths.relative(root or cwd, name)
   local path = relative or vim.fn.fnamemodify(name, ':t')
   paths[buf] = { name = name, path = path, cwd = cwd, root = root }
@@ -127,7 +127,7 @@ local function oil_path(win, buf)
   local path = name
   if dir then
     dir = literal_paths.normalize(dir)
-    local base = vim.fs.root(dir, '.git') or cwd
+    local base = vim.fs.root(dir, { { '.git', '.sl' } }) or cwd
     local relative = literal_paths.relative(base, dir)
     if relative then
       local root = vim.fn.fnamemodify(base, ':t')

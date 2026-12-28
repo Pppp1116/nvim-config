@@ -33,6 +33,37 @@ local function with_log_lock(callback)
   return result, callback_err
 end
 
+-- A raw log is a queue of training examples, not disposable debug output.
+-- Report its size so it can be imported without discarding any examples.
+local warning_bytes = 64 * 1024 * 1024
+local size_warned = false
+local function log_size()
+  local function size(filename)
+    local stat = uv.fs_stat(filename)
+    return stat and stat.type == 'file' and stat.size or 0
+  end
+  local active = size(path)
+  local pending_bytes, batches = 0, 0
+  local directory = vim.fs.dirname(path)
+  local prefix = vim.fs.basename(path) .. '.pending.'
+  for name in vim.fs.dir(directory) do
+    if vim.startswith(name, prefix) then
+      pending_bytes = pending_bytes + size(directory .. '/' .. name)
+      batches = batches + 1
+    end
+  end
+  return { active = active, pending = pending_bytes, batches = batches }
+end
+
+local function warn_if_large(bytes)
+  if size_warned or bytes < warning_bytes then return end
+  size_warned = true
+  vim.schedule(function()
+    vim.notify('Completion log exceeds 64 MiB. See :CompletionLogStatus to import without training.',
+      vim.log.levels.WARN)
+  end)
+end
+
 local function count_acceptances(filename)
   local history = io.open(filename, 'r')
   if not history then return end
@@ -83,6 +114,8 @@ local loaded, load_err = with_log_lock(function()
     end
   end
   count_acceptances(path)
+  local size = log_size()
+  warn_if_large(size.active + size.pending)
   return true
 end)
 if not loaded then
@@ -109,14 +142,30 @@ local function flush()
       end
     end
     uv.fs_close(fd)
-    return written == #data, write_err or 'short write'
+    return written == #data and stat.size + written or nil, write_err or 'short write'
   end)
   if ok then
     pending = {}
+    warn_if_large(ok)
   else
     vim.notify_once('Could not append to ' .. path .. ': ' .. tostring(err), vim.log.levels.WARN)
   end
 end
+
+api.nvim_create_user_command('CompletionLogStatus', function()
+  flush()
+  local size, err = with_log_lock(log_size)
+  if not size then
+    vim.notify('Could not inspect completion log: ' .. tostring(err), vim.log.levels.WARN)
+    return
+  end
+  local mib = 1024 * 1024
+  vim.notify(('Completion data waiting to import: %.2f MiB (active %.2f MiB, %d pending batches).\n'
+    .. 'From the CustomComplete project directory, import without training:\n'
+    .. 'uv run python -c "from completition_ranker import load_database; '
+    .. [[load_database('database', refresh=True).close()"]]):format(
+      (size.active + size.pending) / mib, size.active / mib, size.batches))
+end, { desc = 'Inspect unimported completion training data' })
 
 local function log(record)
   local sec, usec = uv.gettimeofday()
