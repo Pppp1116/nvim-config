@@ -188,7 +188,9 @@ require('lazy').setup({
       require('mini.pairs').setup({
         mappings = {
           ['('] = before, ['['] = before, ['{'] = before,
-          ['"'] = before, ['`'] = before,
+          -- A quote adjacent to an identifier is usually a closing delimiter
+          -- or an explicit edit; do not insert an unexpected second quote.
+          ['"'] = { neigh_pattern = '^[^%w_\\][^%w_]' }, ['`'] = before,
           ["'"] = { neigh_pattern = '^[^%a\\][^%w_]' },
         },
       })

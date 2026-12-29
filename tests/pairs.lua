@@ -37,6 +37,31 @@ for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``' }) do
   press('i' .. open .. '<Esc>')
   eq(pair .. ' ;')
 end
+-- A manually typed closing double quote should not add another quote.
+for _, prefix in ipairs({ 'hello', 'value2', '_name', '42', 'foo_' }) do
+  reset()
+  api.nvim_buf_set_lines(0, 0, -1, false, { prefix })
+  press('A"<Esc>')
+  eq(prefix .. '"')
+end
+-- Opening a string after punctuation or whitespace still adds a pair.
+for _, prefix in ipairs({ 'let s = ', 'call(', 'key: ' }) do
+  reset()
+  api.nvim_buf_set_lines(0, 0, -1, false, { prefix })
+  press('A"<Esc>')
+  eq(prefix .. '""')
+end
+-- Closing an already paired string after a word skips the existing quote.
+reset()
+api.nvim_buf_set_lines(0, 0, -1, false, { '"hello"' })
+press('$i"!<Esc>')
+eq('"hello"!')
+-- A backslash followed by a double quote at EOL is a single escaped quote.
+reset()
+api.nvim_buf_set_lines(0, 0, -1, false, { 'escape' .. string.char(92) })
+press('A"<Esc>')
+eq('escape' .. string.char(92) .. '"')
+
 reset()
 api.nvim_buf_set_lines(0, 0, -1, false, { "don" })
 press("A't<Esc>")
