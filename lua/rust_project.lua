@@ -5,6 +5,35 @@ local M = {}
 local api = vim.api
 local pending, roots, indexing, retry_after = {}, {}, {}, {}
 
+-- Rustaceanvim forwards detachedFiles only in the initialization options.
+-- Neovim follows initialization with didChangeConfiguration; RA replaces its
+-- detached list from that message, so keep the two settings in sync.
+function M.configure_detached(params, config)
+  local options = params.initializationOptions
+  local files = type(options) == 'table' and options.detachedFiles
+  if type(files) ~= 'table' or #files == 0 then return end
+  config.settings = vim.deepcopy(config.settings or {})
+  local settings = config.settings['rust-analyzer'] or {}
+  config.settings['rust-analyzer'] = settings
+  settings.detachedFiles = vim.deepcopy(files)
+  -- A real Cargo script or explicitly configured project is not a scratch
+  -- rustc file. Preserve those workflows and any linked project configuration.
+  if type(settings.linkedProjects) == 'table' and #settings.linkedProjects > 0 then return end
+  for _, file in ipairs(files) do
+    local buf = vim.fn.bufnr(file)
+    local lines = buf >= 0 and api.nvim_buf_is_loaded(buf) and api.nvim_buf_get_lines(buf, 0, 2, false)
+      or (vim.fn.filereadable(file) == 1 and vim.fn.readfile(file, '', 2) or {})
+    local first, second = lines[1] or '', lines[2] or ''
+    if first:match('^#!.*%f[%w]cargo%f[%W]') or first:match('^%-%-%-')
+      or (first:match('^#!') and second:match('^%-%-%-')) then return end
+  end
+  -- Cargo script mode injects nightly -Z flags, even for an ordinary .rs
+  -- file on stable. Keep native RA diagnostics; don't run Cargo flycheck
+  -- for a manifest-less scratch file which the user compiles with rustc.
+  settings.checkOnSave = false
+  options.checkOnSave = false
+end
+
 local function normalize(path)
   return vim.uv.fs_realpath(path) or vim.fs.normalize(path)
 end

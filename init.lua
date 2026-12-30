@@ -483,6 +483,7 @@ require('lazy').setup({
         tools = { code_actions = { ui_select_fallback = true } },
         server = {
           auto_attach = function(buf) return require('rust_project').auto_attach(buf) end,
+          before_init = function(params, config) require('rust_project').configure_detached(params, config) end,
           cmd = function(directory)
             -- Resolve from the project or Rust file, even if Neovim opened elsewhere.
             local name = vim.api.nvim_buf_get_name(0)

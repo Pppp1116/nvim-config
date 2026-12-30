@@ -253,6 +253,9 @@ Rustaceanvim manages the single Rust language server, with `cargo check` on save
 build scripts, procedural macros, auto-import/snippet completion,
 macro expansion and error explanations. Rust-src is installed for standard-library
 navigation. Cargo uses normal default features rather than forcing all features.
+Plain standalone Rust files keep Rust Analyzer completion and native diagnostics,
+without Cargo check-on-save. This avoids Cargo script nightly-only flags on stable
+Rust; ordinary Cargo projects and declared Cargo scripts retain Cargo checks.
 Rust Analyzer starts indexing when entering a Rust workspace (Cargo.toml or
 rust-project.json), including from an empty editor, Oil or a terminal with a
 known working directory. It does not open hidden source files or create swap
