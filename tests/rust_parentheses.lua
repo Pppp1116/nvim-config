@@ -119,21 +119,12 @@ end
 local function test_typing()
   local cases = {
     { 'fn main() { outer(inner(42|); }', ')', 'fn main() { outer(inner(42)); }' },
-    { 'fn main() { outer(inner(42|)); }', ')X', 'fn main() { outer(inner(42)X); }' },
-    { 'fn main() { outer(inner(42|), next(3); }', ')X', 'fn main() { outer(inner(42)X, next(3); }' },
-    { 'fn main() { outer(inner(42|)', ')', 'fn main() { outer(inner(42))' },
-    { 'fn main() { outer(\n    inner(42|);\n}', ')', 'fn main() { outer(\n    inner(42));\n}' },
-    { 'fn main() { outer(|); }', '(42', 'fn main() { outer((42)); }' },
-    { 'fn main() { let x = |; }', '[42', 'fn main() { let x = [42]; }' },
-    { 'fn main() { let x = |; }', '{42', 'fn main() { let x = {42}; }' },
-    { 'fn main() { let x = [[42|]; }', ']', 'fn main() { let x = [[42]]; }' },
-    { 'fn main() { let x = [[42|]]; }', ']X', 'fn main() { let x = [[42]X]; }' },
-    { 'fn main() {\n    let x = {\n        {42|}\n    };\n}', '}X',
-      'fn main() {\n    let x = {\n        {42}X\n    };\n}' },
-    { 'fn main() { if true { |}', '}', 'fn main() { if true { }}' },
-    { 'fn main() {\n    outer(|);\n}', '<CR>42', 'fn main() {\n    outer(\n        42\n    );\n}' },
-    { 'fn main() {\n    let x = [|];\n}', '<CR>42', 'fn main() {\n    let x = [\n        42\n    ];\n}' },
-    { 'fn main() {\n    let x = {|};\n}', '<CR>42', 'fn main() {\n    let x = {\n        42\n    };\n}' },
+    { 'fn main() { outer(inner(42|)); }', ')X', 'fn main() { outer(inner(42)X)); }' },
+    { 'fn main() { outer(|); }', '(42', 'fn main() { outer((42); }' },
+    { 'fn main() { let x = |; }', '[42', 'fn main() { let x = [42; }' },
+    { 'fn main() { let x = |; }', '{42', 'fn main() { let x = {42; }' },
+    { 'fn main() { let x = [[42|]]; }', ']X', 'fn main() { let x = [[42]X]]; }' },
+    { 'fn main() { let x = {42|}; }', '}X', 'fn main() { let x = {42}X}; }' },
   }
   for _, case in ipairs(cases) do
     local lines = vim.split(case[1], '\n', { plain = true })
@@ -209,7 +200,7 @@ local function step()
     api.nvim_err_writeln(debug.traceback(test, err))
     vim.cmd.cquit()
   end
-  print('Rust completion and parentheses passed')
+  print('Rust completion and literal delimiters passed')
   vim.cmd('qa!')
 end
 vim.defer_fn(step, 20)

@@ -1,78 +1,48 @@
 local api = vim.api
 local function press(keys) api.nvim_feedkeys(vim.keycode(keys), 'xt', false) end
-local function reset()
-  api.nvim_buf_set_lines(0, 0, -1, false, { '' })
-  api.nvim_win_set_cursor(0, { 1, 0 })
+local function set(line, col)
+  api.nvim_buf_set_lines(0, 0, -1, false, { line })
+  api.nvim_win_set_cursor(0, { 1, col or 0 })
 end
 local function eq(expected)
   assert(api.nvim_get_current_line() == expected,
     ('expected %q, got %q'):format(expected, api.nvim_get_current_line()))
 end
 
-for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``' }) do
-  local open, close = pair:sub(1, 1), pair:sub(2)
-  reset()
-  press('i' .. open .. '<Esc>')
-  eq(pair)
-  reset()
-  press('i' .. open .. '<BS><Esc>')
-  eq(close)
-  reset()
-  press('i' .. open .. 'x<BS><Esc>')
-  eq(pair)
-  reset()
-  press('i' .. open .. close .. 'x<Esc>')
-  eq(pair .. 'x')
-end
-for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``' }) do
-  local open = pair:sub(1, 1)
-  for _, suffix in ipairs({ 'word', '2', '_name' }) do
-    api.nvim_buf_set_lines(0, 0, -1, false, { suffix })
-    api.nvim_win_set_cursor(0, { 1, 0 })
-    press('i' .. open .. '<Esc>')
-    eq(open .. suffix)
+assert(not require('lazy.core.config').plugins['mini.pairs'], 'automatic pairing plugin still configured')
+assert(not require('blink.cmp.config').completion.accept.auto_brackets.enabled, 'Blink guesses delimiters')
+vim.g.rustaceanvim = { server = { auto_attach = false } }
+for _, ft in ipairs({ 'text', 'rust', 'python', 'c', 'lua' }) do
+  vim.cmd.enew({ bang = true })
+  vim.bo.filetype = ft
+  for _, pair in ipairs({ '()', '[]', '{}', '""', "''", '``', '<>' }) do
+    local open, close = pair:sub(1, 1), pair:sub(2)
+    local open_key = open == '<' and '<lt>' or open
+    set('')
+    press('i' .. open_key .. '<Esc>')
+    eq(open)
+    set('')
+    press('i' .. open_key .. 'text' .. close .. '<Esc>')
+    eq(open .. 'text' .. close)
+    set(close)
+    press('i' .. close .. '<Esc>')
+    eq(close .. close)
+    set('word')
+    press('i' .. open_key .. '<Esc>')
+    eq(open .. 'word')
+    set('word')
+    press('A' .. close .. '<Esc>')
+    eq('word' .. close)
+    set('')
+    press('i' .. open_key .. '<BS><Esc>')
+    eq('')
   end
-  api.nvim_buf_set_lines(0, 0, -1, false, { ' ;' })
-  api.nvim_win_set_cursor(0, { 1, 0 })
-  press('i' .. open .. '<Esc>')
-  eq(pair .. ' ;')
 end
--- A manually typed closing double quote should not add another quote.
-for _, prefix in ipairs({ 'hello', 'value2', '_name', '42', 'foo_' }) do
-  reset()
-  api.nvim_buf_set_lines(0, 0, -1, false, { prefix })
-  press('A"<Esc>')
-  eq(prefix .. '"')
-end
--- Opening a string after punctuation or whitespace still adds a pair.
-for _, prefix in ipairs({ 'let s = ', 'call(', 'key: ' }) do
-  reset()
-  api.nvim_buf_set_lines(0, 0, -1, false, { prefix })
-  press('A"<Esc>')
-  eq(prefix .. '""')
-end
--- Closing an already paired string after a word skips the existing quote.
-reset()
-api.nvim_buf_set_lines(0, 0, -1, false, { '"hello"' })
-press('$i"!<Esc>')
-eq('"hello"!')
--- A backslash followed by a double quote at EOL is a single escaped quote.
-reset()
-api.nvim_buf_set_lines(0, 0, -1, false, { 'escape' .. string.char(92) })
-press('A"<Esc>')
-eq('escape' .. string.char(92) .. '"')
-
-reset()
-api.nvim_buf_set_lines(0, 0, -1, false, { "don" })
-press("A't<Esc>")
-eq("don't")
-reset()
-press('iabc<BS><Esc>')
-eq('ab')
-reset()
+vim.cmd.enew({ bang = true })
+set('')
 press('i{<CR><Esc>')
-assert(api.nvim_buf_line_count(0) == 3)
-assert(vim.fn.getline(1) == '{' and vim.fn.getline(3) == '}', 'paired Enter no longer works')
+assert(api.nvim_buf_line_count(0) == 2 and vim.fn.getline(1) == '{'
+  and not vim.fn.getline(2):find('}', 1, true), 'Enter added a closing brace')
 assert(vim.fn.maparg('<BS>', 'i') == '', 'Insert Backspace is not native')
-print('Automatic pairs, single-character Backspace, closing skips and paired Enter passed')
+print('Literal delimiters in five filetypes, single-character Backspace and native Enter passed')
 vim.cmd('qa!')

@@ -101,10 +101,11 @@ local function run()
   assert(api.nvim_get_current_line() == 'call(value, right)')
 
   api.nvim_input('<Esc>o{<CR>')
-  wait_for(function() return mode_is('i') and api.nvim_buf_line_count(0) == 5 end, 'Enter did not expand paired braces')
+  wait_for(function() return mode_is('i') and api.nvim_buf_line_count(0) == 4 end, 'Enter did not insert one newline')
   assert(api.nvim_win_get_cursor(0)[1] == 4 and vim.trim(api.nvim_get_current_line()) == '',
-    'Enter did not leave the cursor inside the expanded pair')
-  assert(api.nvim_buf_get_lines(0, 4, 5, false)[1] == '}', 'Enter did not move the closing brace onto its own line')
+    'Enter did not leave the cursor on the next line')
+  assert(api.nvim_buf_get_lines(0, 2, 3, false)[1] == '{', 'typed brace changed')
+
 end
 
 local test = coroutine.create(run)

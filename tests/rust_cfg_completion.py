@@ -21,6 +21,8 @@ CASES = [
     ("    item.met;", 12, "method(…)", "method", "method(${1:n})$0", 9),
     ("    cf;", 6, "cfg!(…)", "cfg", "cfg!($0)", 4),
     ("#![cf]", 5, "cfg(…)", "cfg", "cfg(${0:predicate})", 3),
+    ("pla", 3, "plain_function", "plain_function", "plain_function", 0),
+    ("sni", 3, "snippet_function", "snippet_function", "snippet_function(${1:arg})$0", 0),
 ]
 
 def server():
@@ -58,7 +60,7 @@ def server():
                         "label": label,
                         "filterText": lookup,
                         "kind": 14 if source.startswith("#") else 3,
-                        "insertTextFormat": 2,
+                        "insertTextFormat": 1 if lookup == "plain_function" else 2,
                         "textEdit": {
                             "range": {"start": {"line": 0, "character": start},
                                       "end": {"line": 0, "character": col}},

@@ -180,24 +180,6 @@ require('lazy').setup({
   },
 
   -- Editing, syntax highlighting, and structural navigation.
-  {
-    'nvim-mini/mini.pairs',
-    version = false,
-    config = function()
-      local before = { neigh_pattern = '^[^\\][^%w_]' }
-      require('mini.pairs').setup({
-        mappings = {
-          ['('] = before, ['['] = before, ['{'] = before,
-          -- A quote adjacent to an identifier is usually a closing delimiter
-          -- or an explicit edit; do not insert an unexpected second quote.
-          ['"'] = { neigh_pattern = '^[^%w_\\][^%w_]' }, ['`'] = before,
-          ["'"] = { neigh_pattern = '^[^%a\\][^%w_]' },
-        },
-      })
-      -- Preserve native single-character Backspace, even inside empty pairs.
-      vim.keymap.del('i', '<BS>')
-    end,
-  },
   { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
   {
     'nvim-mini/mini.surround',
@@ -465,7 +447,8 @@ require('lazy').setup({
       completion = {
         -- Auto-import edits arrive during completionItem/resolve. Allow busy
         -- workspaces more than Blink's default 100 ms to return those edits.
-        accept = { resolve_timeout_ms = 1000 },
+        -- Keep delimiters supplied by completion items, but never guess extra brackets.
+        accept = { resolve_timeout_ms = 1000, auto_brackets = { enabled = false } },
         list = { max_items = 80, selection = {
           -- Highlight what Tab will accept, unless Tab should advance a snippet.
           preselect = function() return not require('blink.cmp').snippet_active({ direction = 1 }) end,
