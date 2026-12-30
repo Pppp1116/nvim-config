@@ -37,7 +37,12 @@ local function texts()
   end
   return table.concat(lines, ' ')
 end
-local function wait_text(expected)
+local function focus(row)
+  api.nvim_win_set_cursor(0, { row + 1, 0 })
+  api.nvim_exec_autocmds('CursorHold', { buffer = buf })
+end
+local function wait_text(expected, row)
+  focus(row)
   assert(vim.wait(1000, function() return texts():find(expected, 1, true) ~= nil end), texts())
 end
 local function opener(row, col)
@@ -57,7 +62,7 @@ diagnostic.set(push, buf, {
     related(2, 0, 1, 'original diagnostic')),
 })
 diagnostic.set(pull, buf, { make('rust-analyzer', 1, 7, 7, 'Syntax Error: expected R_PAREN', 'syntax-error') })
-wait_text("Unclosed '(' (expected ')')")
+wait_text("Unclosed '(' (expected ')')", 1)
 assert(#marks('sign_ns') == 1 and rust.counts().error == 1, 'duplicate count/sign')
 opener(1, 5)
 assert(#diagnostic.get(buf) == 4, 'presentation changed server diagnostics')
@@ -71,7 +76,7 @@ press('xt')
 assert(vim.wait(1000, function() return #marks('sign_ns') == 0 and
   #api.nvim_buf_get_extmarks(buf, openings, 0, -1, {}) == 0 end), 'stale diagnostics')
 press('xt')
-wait_text("Unclosed '('")
+wait_text("Unclosed '('", 1)
 opener(1, 5)
 
 -- A bracket is identified from the actual compiler range, never from the
@@ -82,7 +87,7 @@ diagnostic.set(push, buf, {
   make('rustc', 2, 0, 1, mismatch .. '\nmismatched closing delimiter', nil, 1, 'bracket report'),
 })
 diagnostic.set(pull, buf, { make('rust-analyzer', 1, 7, 7, 'Syntax Error: expected R_BRACK', 'syntax-error') })
-wait_text("Unclosed '[' (expected ']')")
+wait_text("Unclosed '[' (expected ']')", 1)
 opener(1, 5)
 
 -- EOF brace with a related opener. Real Rust diagnostics use a hint span.
@@ -93,7 +98,7 @@ diagnostic.set(push, buf, {
   make('rustc', 0, 10, 11, 'unclosed delimiter', nil, 4, nil, related(2, 0, 0, 'original diagnostic')),
 })
 diagnostic.set(pull, buf, { make('rust-analyzer', 1, 8, 8, 'Syntax Error: expected R_CURLY', 'syntax-error') })
-wait_text("Unclosed '{' (expected '}')")
+wait_text("Unclosed '{' (expected '}')", 0)
 assert(rust.counts().error == 1)
 opener(0, 10)
 
@@ -107,7 +112,11 @@ diagnostic.set(push, buf, {
   make('rustc', 0, 0, 1, 'expected due to this', 'E0308', 4, nil, related(0, 0, 10, 'original diagnostic')),
 })
 diagnostic.set(pull, 0, { make('rust-analyzer', 0, 3, 5, 'expected u32, found usize', 'E0308') })
-wait_text('(+1 more)')
+wait_text('(+1 more)', 0)
+assert(not texts():find('unused variable', 1, true), 'off-line warning text leaked')
+wait_text('unused variable', 1)
+assert(not texts():find('(+1 more)', 1, true) and #marks('sign_ns') == 2, 'signs/text changed incorrectly on cursor move')
+wait_text('(+1 more)', 0)
 assert(rust.counts().error == 2 and rust.counts().warn == 1, vim.inspect(rust.counts()))
 assert(#marks('sign_ns') == 2 and #diagnostic.get(buf) == 5)
 assert(#api.nvim_buf_get_extmarks(buf, openings, 0, -1, {}) == 0)

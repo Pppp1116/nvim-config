@@ -141,8 +141,9 @@ Flash highlights matches for `f`, `F`, `t`, and `T` on the current line.
 The current search match uses bold dark text on yellow. Other matches use
 yellow text on a muted background. Trailing spaces and tabs have a red
 underline, and splits use brighter separators.
-Errors use inline messages and gutter signs, without an underline. Other diagnostic
-underlines remain enabled. Rust diagnostics combine verified duplicate
+Errors use gutter signs without an underline. Inline details appear only on the
+current cursor line after a short pause. Other diagnostic underlines remain
+enabled. Rust diagnostics combine verified duplicate
 rust-analyzer/rustc reports for the inline display and status count, mark the compiler-identified unmatched opening
 delimiter, and show actual bracket characters rather than parser token names.
 The diagnostic popup, list, native jumps and code actions keep the original reports.
@@ -241,7 +242,7 @@ formatter and saves the result. Neovim 0.13 uses native multicursors with atomic
 undo/redo: Ctrl+N selects matches, Ctrl+Up/Down adds cursors, and Esc clears
 them. Native advanced commands are documented in :help multicursor. Older
 Neovim versions retain vim-visual-multi and its default backslash leader.
-Inline diagnostics stay visible and refresh after leaving Insert mode;
+Inline diagnostics remain stable while typing and refresh after leaving Insert mode;
 `cargo check` diagnostics refresh after the save completes.
 
 ## Language support
