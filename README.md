@@ -66,7 +66,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Home | Go to the first non-whitespace character in the current line |
 | Delimiters (Insert mode) | Typed brackets and quotes are literal; completions retain supplied delimiters without guessing extra ones |
 | Backspace (Insert mode) | Delete the preceding character |
-| Enter | Insert an indented newline, continue comments, never accept a suggestion |
+| Enter | Indented newline, continue comments; expand an existing empty `{}` block in code; never accept a suggestion |
 | o / O | Open a line below / above without continuing a comment |
 | Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |

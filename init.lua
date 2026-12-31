@@ -630,6 +630,9 @@ map('x', '>', '>gv', { desc = 'Shift selection right and reselect' })
 require('mode_colors').setup()
 require('snippet_display').setup()
 
+-- Blink's Enter fallback expands manually typed empty brace blocks.
+map('i', '<CR>', require('brace_newline').enter, { expr = true, desc = 'Newline or expand empty brace block' })
+
 -- Blink uses this mapping after completion and snippet navigation decline Tab.
 map('i', '<Tab>', function()
   if vim.fn.mode() ~= 'i' or vim.bo.buftype ~= '' or not vim.bo.modifiable then return '<Tab>' end
