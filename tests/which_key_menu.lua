@@ -15,7 +15,7 @@ local function popup(keys, prefix)
   wait_for(function()
     return view.valid() and state.state and state.state.node.keys == prefix
   end, 'missing WhichKey menu after ' .. keys)
-  return api.nvim_buf_get_lines(view.view.buf, 0, -1, false)
+  return vim.tbl_filter(function(line) return vim.trim(line) ~= '' end, api.nvim_buf_get_lines(view.view.buf, 0, -1, false))
 end
 
 local function contains(lines, expected)
@@ -45,23 +45,22 @@ local function run()
   reset()
   vim.cmd('normal! zb')
   local lines = popup('sa', '')
-  assert(vim.trim(lines[2]):match('^a%s+'), 'around group should be first')
-  assert(vim.trim(lines[3]):match('^i%s+'), 'inside group should be second')
-  for _, desc in ipairs({ 'Next word', 'Next end of word', 'Prev word',
-    'End of line', 'Start of line', 'Prev empty line', 'Next empty line',
-    'Last line', 'Matching (){}[]' }) do
+  assert(vim.trim(lines[1]):match('^a%s+'), 'around group should be first')
+  assert(vim.trim(lines[2]):match('^i%s+'), 'inside group should be second')
+  for _, desc in ipairs({ 'Next word', 'Word end', 'Prev word',
+    'End of line', 'Start of text', 'Previous paragraph', 'Next paragraph',
+    'Last line', 'Matching bracket' }) do
     contains(lines, desc)
   end
   -- Check the filter itself as well as what is actually displayed; hidden
   -- motions must be omitted only from operator-pending menu data.
   local filter = require('which_key_menu').filter
-  for _, lhs in ipairs({ 'i', 'a', 'w', 'e', 'b', '$', '^', '{', '}', '%', 'f', 't', 'G', 'gg',
+  for _, lhs in ipairs({ 'i', 'a', 'w', 'e', 'b', 'W', 'E', 'B', '$', '<Home>', '{', '}', '%', 'f', 't', 'F', 'T', 'G', 'gg',
     'iw', 'aW', 'ip', 'a)', 'i]', 'a}', 'i>', 'i"', "a'", 'ia', 'if', 'iF', 'a=' }) do
     assert(filter({ mode = 'o', lhs = lhs }), 'wanted key was filtered: ' .. lhs)
   end
-  for _, lhs in ipairs({ 'h', 'j', 'k', 'l', '0', 'F', 'T', '[', ']', ']f', 'is', 'iq', 'in', 'inw', 'alF', 'i(' }) do
+  for _, lhs in ipairs({ 'h', 'j', 'k', 'l', '0', '^', '[', ']', ']f', 'is', 'iq', 'in', 'inw', 'alF', 'i(' }) do
     assert(not filter({ mode = 'o', lhs = lhs }), 'unwanted key was visible: ' .. lhs)
-    assert(filter({ mode = 'x', lhs = lhs }), 'Visual menu unexpectedly filtered: ' .. lhs)
   end
   for _, key in ipairs({ 'h', 'j', 'k', 'l', '0' }) do
     assert(not table.concat(lines, '\n'):match('%f[%S]' .. key .. '%s+➜'), 'basic motion in menu: ' .. key)
@@ -72,11 +71,11 @@ local function run()
 
   reset()
   lines = popup('sai', 'i')
-  for _, desc in ipairs({ 'Argument or parameter', 'Function body', 'Assignment right-hand side',
-    'Call arguments', 'Word', 'Chunk (user.name)', 'Inside ()', 'Inside []', '<> generics', 'Paragraph' }) do
+  for _, desc in ipairs({ 'Argument', 'Function body', 'Assignment RHS',
+    'Call arguments', 'Word', 'WORD (user.name)', 'Inside ()', 'Inside []', '<> generics', 'Paragraph' }) do
     contains(lines, desc)
   end
-  for _, desc in ipairs({ 'Next word', 'Quote pair', 'Inside next textobject', 'Inside previous textobject', 'Sentence' }) do
+  for _, desc in ipairs({ 'Next word', 'Quote pair', 'Next object', 'Prev object', 'Sentence' }) do
     excludes(lines, desc)
   end
   finish('w)')
@@ -84,7 +83,7 @@ local function run()
 
   reset()
   lines = popup('saa', 'a')
-  for _, desc in ipairs({ 'Argument or parameter', 'Function definition', 'Assignment', 'Function call', 'Around ()', 'Around []' }) do
+  for _, desc in ipairs({ 'Argument', 'Function', 'Assignment', 'Function call', 'Around ()', 'Around []' }) do
     contains(lines, desc)
   end
   finish('w)')
@@ -93,7 +92,7 @@ local function run()
   api.nvim_set_current_line('let "first" "second"')
   api.nvim_win_set_cursor(0, { 28, 7 })
   lines = popup('sai', 'i')
-  excludes(lines, 'Inside next textobject')
+  excludes(lines, 'Next object')
   finish('nq)')
   assert(api.nvim_get_current_line() == 'let "first" "(second)"',
     'hidden next textobject stopped working: ' .. api.nvim_get_current_line())
@@ -107,18 +106,18 @@ local function run()
   reset()
 
   lines = popup('d', '')
-  assert(vim.trim(lines[2]):match('^a%s+'), 'around group should lead the delete menu')
-  assert(vim.trim(lines[3]):match('^i%s+'), 'inside group should lead the delete menu')
+  assert(vim.trim(lines[1]):match('^a%s+'), 'around group should lead the delete menu')
+  assert(vim.trim(lines[2]):match('^i%s+'), 'inside group should lead the delete menu')
   lines = popup('i', 'i')
-  contains(lines, 'Assignment right-hand side')
+  contains(lines, 'Assignment RHS')
   finish('w')
   assert(api.nvim_get_current_line() == 'let  = 1;', 'delete inside word failed')
 
   reset()
   lines = popup('va', 'a')
-  contains(lines, 'Function definition')
-  contains(lines, 'Quote pair')
-  contains(lines, 'Around next textobject')
+  contains(lines, 'Function')
+  excludes(lines, 'Quote pair')
+  contains(lines, 'Next object')
   finish('wy')
   assert(vim.fn.getreg('"'):find('word', 1, true), 'visual text object failed')
 
@@ -126,7 +125,7 @@ local function run()
   api.nvim_set_current_line('call(word, other)')
   api.nvim_win_set_cursor(0, { 28, 5 })
   lines = popup('sai', 'i')
-  contains(lines, 'Argument or parameter')
+  contains(lines, 'Argument')
   finish('a)')
   assert(api.nvim_get_current_line() == 'call((word), other)', 'custom argument surrounding failed')
 
@@ -135,7 +134,7 @@ local function run()
   vim.bo.filetype = 'lua'
   api.nvim_win_set_cursor(0, { 28, 14 })
   lines = popup('sai', 'i')
-  contains(lines, 'Assignment right-hand side')
+  contains(lines, 'Assignment RHS')
   finish('=)')
   assert(api.nvim_get_current_line() == 'local value = (42)', 'custom assignment surrounding failed')
 

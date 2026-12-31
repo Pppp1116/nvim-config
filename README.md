@@ -82,9 +82,11 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 
 ## Navigation and structural editing
 
-The operator-pending WhichKey menu shows common motions and text objects only.
-Hidden commands (including structural motions and next/previous text objects)
-still work; Visual mode retains the full menu.
+WhichKey menus prioritize common motions, text objects, surround operations,
+window management, navigation, and the configured leader shortcuts. Use
+`:WhichKeyFull` to toggle all menu entries for discovery. Redundant and less-used
+commands (including structural motions in operator-pending mode)
+remain usable in every mode; only their menu entries are hidden.
 
 | Key | Action |
 | --- | --- |

@@ -165,10 +165,21 @@ require('lazy').setup({
       -- letter prefixes, so a pause after s would otherwise drop the prefix
       -- at timeoutlen and let a enter Insert mode instead of surrounding.
       triggers = { { '<auto>', mode = 'nxso' }, { 's', mode = { 'n', 'x' } } },
-      win = { no_overlap = false }, -- Prevent cursor position from shrinking the popup.
+      win = { no_overlap = false, padding = { 0, 1 }, height = { min = 1, max = 18 } },
+      layout = { spacing = 2, width = { min = 14, max = 26 } },
+      icons = { mappings = false, keys = { Bar = '|' } },
+      replace = { desc = { { '<Plug>%(?(.*)%)?', '%1' }, { '^%+', '' },
+        { '<[cC]md>', '' }, { '<[cC][rR]>', '' }, { '<[sS]ilent>', '' },
+        { '^lua%s+', '' }, { '^call%s+', '' }, { '^:%s*', '' }, require('which_key_menu').describe } },
       filter = require('which_key_menu').filter,
       sort = { require('which_key_menu').priority, 'local', 'order', 'group', 'alphanum', 'mod' },
       spec = {
+        { 'g', group = 'Go to / edit', mode = { 'n', 'x' } },
+        { 'g', group = 'Go to', mode = 'o' }, { 'z', group = 'Folds / view', mode = { 'n', 'x' } },
+        { 'gr', group = 'LSP', mode = { 'n', 'x' } },
+        { '<leader>', group = 'Commands', mode = { 'n', 'x' } },
+        { 's', group = 'Surround', mode = { 'n', 'x' } },
+        { '[', group = 'Previous', mode = { 'n', 'x' } }, { ']', group = 'Next', mode = { 'n', 'x' } },
         { '<leader>f', group = 'Find' },
         { '<leader>b', group = 'Buffers' },
         { '<leader>r', group = 'Refactor' },
@@ -600,6 +611,8 @@ require('lazy').setup({
   rocks = { enabled = false },
   change_detection = { notify = false },
 })
+
+vim.api.nvim_create_user_command('WhichKeyFull', require('which_key_menu').toggle_full, { desc = 'Toggle full WhichKey menus' })
 
 -- Editor-wide mappings. Language-server mappings are installed on attach.
 local map = vim.keymap.set
