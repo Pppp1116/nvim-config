@@ -791,7 +791,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     bind('gd', function()
       if not browser_links.open_under_cursor() then navigation.definition() end
     end, 'Open web link or go to definition')
-    bind('grr', vim.lsp.buf.references, 'Find references')
+    bind('grr', navigation.references, 'Find references')
     bind('gri', vim.lsp.buf.implementation, 'Go to implementation')
     bind('grt', function() navigation.definition('textDocument/typeDefinition') end, 'Go to type definition')
     bind('<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', 'Find document symbols')

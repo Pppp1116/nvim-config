@@ -80,7 +80,8 @@ end
 -- empty or transiently canceled Rust result while the editor location is current.
 function M.request_locations(method, from, is_current, on_list)
   local position = vim.pos.cursor(from.buf, from.pos)
-  local title = method == 'textDocument/typeDefinition' and 'Type definition' or 'Definition'
+  local title = method == 'textDocument/typeDefinition' and 'Type definition'
+    or method == 'textDocument/references' and 'References' or 'Definition'
   local attempt = 0
   local function request()
     if not is_current() then return end
@@ -120,6 +121,7 @@ function M.request_locations(method, from, is_current, on_list)
       local sent, id = client:request(method, {
         textDocument = vim.lsp.util.make_text_document_params(from.buf),
         position = position:to_lsp(client.offset_encoding),
+        context = method == 'textDocument/references' and { includeDeclaration = true } or nil,
       }, function(err, result)
         if finished then return end
         if err then
@@ -209,6 +211,27 @@ function M.definition(request)
     } } }, 't')
     record(from)
   end })
+end
+
+-- Use the same guarded, encoding-aware LSP request as definition navigation.
+function M.references()
+  local from = location()
+  local changedtick = api.nvim_buf_get_changedtick(from.buf)
+  definition_generation = definition_generation + 1
+  local generation = definition_generation
+  local function is_current()
+    return generation == definition_generation and api.nvim_get_current_win() == from.win
+      and same_place(from, location()) and api.nvim_buf_get_changedtick(from.buf) == changedtick
+      and api.nvim_get_mode().mode == 'n'
+  end
+  M.request_locations('textDocument/references', from, is_current, function(result)
+    require('references_picker').open(result.items, from)
+  end)
+end
+
+function M.record_reference_jump(from)
+  local to = location()
+  if is_source(from.buf) and is_source(to.buf) and not same_place(from, to) then record(from) end
 end
 
 -- clangd's upstream command edits a raw filename in whichever window is

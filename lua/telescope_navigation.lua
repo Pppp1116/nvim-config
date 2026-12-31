@@ -68,6 +68,9 @@ function M.setup()
         row = math.max(1, math.min(row, api.nvim_buf_line_count(current)))
         local line = api.nvim_buf_get_lines(current, row - 1, row, false)[1] or ''
         restore_cursor(api.nvim_get_current_win(), current, { row, math.max(0, math.min(col - 1, #line)) })
+        if title == 'LSP References' then
+          require('navigation_history').record_reference_jump({ win = win, buf = origin, pos = position })
+        end
       end
     else
       candidate = target or (filename and vim.fn.bufnr(filename))

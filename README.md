@@ -35,9 +35,9 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | X | Cut the current line in Normal mode, or the selection in Visual mode |
 | p (Visual mode) | Paste over a selection without overwriting the copied text |
 | Space bd | Close the current unmodified ordinary buffer, keeping its splits |
-| gd / grr / K | Open web link or go to definition / references / documentation |
-| Ctrl+O | Go back through file switches and definition jumps |
-| Tab (Normal mode) | Go forward through file switches and definition jumps |
+| gd / grr / K | Open web link or go to definition / compact references picker / documentation |
+| Ctrl+O | Go back through file switches, definition and reference jumps |
+| Tab (Normal mode) | Go forward through file switches, definition and reference jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (compact workspace dropdown; `fr` reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action (searchable selector for ungrouped choices) |
