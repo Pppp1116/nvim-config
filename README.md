@@ -22,7 +22,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space ff | Find files by name |
 | Space fg / fb | Search project / switch buffers |
 | Space f. | Resume the previous Telescope search |
-| ]b / [b | Next / previous listed buffer |
+| ]b / [b | Next / previous listed buffer (native; counts such as 2]b work) |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |
 | Ctrl+Z (Normal, Insert, Visual) | Save all and quit; ask before ending running terminal jobs (never discard unsaved buffers) |
@@ -30,7 +30,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | q{register}, q, @register | Start recording a macro, stop recording, replay |
 | `:normal` / `:normal!` | Execute Normal-mode commands with / without mappings; accepts a line range |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
-| Space p / P | Paste from the system clipboard after / before the cursor |
+| Space p / P | Paste from the system clipboard after / before the cursor; Visual paste preserves internal copied text |
 | Ctrl+Shift+V (Neovide) | Paste system clipboard in editor, command line or terminal |
 | Ctrl+Shift+C (Neovide, Visual) | Copy selected text to the system clipboard |
 | Ctrl+= / Ctrl+- / Ctrl+0 (Neovide) | Zoom in / out / reset the GUI scale |

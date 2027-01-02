@@ -71,6 +71,39 @@ press('<')
 assert(api.nvim_get_mode().mode == 'V', 'outdent lost the Visual selection')
 eq('alpha\nbeta')
 press('<Esc>')
+-- Both clipboard paste aliases preserve internal copies in Visual mode,
+-- and an empty clipboard must not delete the selection.
+local clipboard, regtype = { 'external' }, 'v'
+local function copy_clip(lines, kind) clipboard, regtype = lines, kind end
+local function read_clip() return { clipboard, regtype } end
+vim.g.clipboard = { name = 'test', cache_enabled = 0,
+  copy = { ['+'] = copy_clip, ['*'] = copy_clip },
+  paste = { ['+'] = read_clip, ['*'] = read_clip } }
+for _, key in ipairs({ ' p', ' P' }) do
+  clipboard, regtype = { 'external' }, 'v'
+  reset({ 'abc def' })
+  press('vll' .. key)
+  eq('external def')
+  preserved()
+  assert(vim.fn.getreg('+') == 'external')
+  clipboard, regtype = { '' }, 'v'
+  reset({ 'abc def' })
+  press('vll' .. key)
+  eq('abc def')
+  assert(api.nvim_get_mode().mode == 'v')
+  preserved()
+  press('<Esc>')
+end
+clipboard, regtype = { 'xyz' }, 'v'
+reset({ 'abc' })
+press(' p')
+eq('axyzbc')
+preserved()
+reset({ 'abc' })
+press(' P')
+eq('xyzabc')
+preserved()
+
 -- Test actual filetype comment behavior, not only formatoptions flags.
 vim.lsp.enable({ 'lua_ls', 'clangd', 'basedpyright', 'bashls' }, false)
 for _, case in ipairs({ { 'lua', '-- ' }, { 'c', '// ' }, { 'python', '# ' }, { 'sh', '# ' } }) do

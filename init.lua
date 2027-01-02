@@ -736,8 +736,16 @@ vim.api.nvim_create_autocmd('FileType', {
 -- Clipboard, saving, and file navigation.
 map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
-map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
-map({ 'n', 'x' }, '<leader>P', '"+P', { desc = 'Paste before from system clipboard' })
+local function clipboard_after()
+  return vim.fn.getreg('+') == '' and '<Ignore>' or '"+p'
+end
+local function clipboard_preserved()
+  return vim.fn.getreg('+') == '' and '<Ignore>' or '"+P'
+end
+map('n', '<leader>p', clipboard_after, { expr = true, desc = 'Paste from system clipboard' })
+map({ 'n', 'x' }, '<leader>P', clipboard_preserved, { expr = true, desc = 'Paste before from system clipboard' })
+-- Visual P replaces the selection without clobbering the unnamed register.
+map('x', '<leader>p', clipboard_preserved, { expr = true, desc = 'Paste from system clipboard' })
 if vim.g.neovide then
   -- Adjust GUI scale without changing the configured font or the buffer.
   local modes = { 'n', 'i', 'x', 's', 'c', 't' }
@@ -757,12 +765,8 @@ end
 if vim.g.neovide then
   -- Unlike Kitty, Neovide forwards these desktop shortcuts to the editor.
   -- Keep Ctrl+V for native block selection and the clipboard separate from Vim yanks.
-  map('n', '<C-S-v>', function()
-    return vim.fn.getreg('+') == '' and '<Ignore>' or '"+p'
-  end, { expr = true, desc = 'Paste from system clipboard' })
-  map('x', '<C-S-v>', function()
-    return vim.fn.getreg('+') == '' and '<Ignore>' or '"+P'
-  end, { expr = true, desc = 'Paste from system clipboard' })
+  map('n', '<C-S-v>', clipboard_after, { expr = true, desc = 'Paste from system clipboard' })
+  map('x', '<C-S-v>', clipboard_preserved, { expr = true, desc = 'Paste from system clipboard' })
   map('x', '<C-S-c>', '"+y', { desc = 'Yank to system clipboard' })
   map('s', '<C-S-v>', function()
     if vim.fn.getreg('+') == '' then return '<Ignore>' end
@@ -791,8 +795,13 @@ map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers
 map('n', '<leader>bd', function() require('workflows').close_file() end, { desc = 'Close file, keep splits' })
 map('n', '<leader>fw', function() require('workspace_symbols').search() end, { desc = 'Find workspace symbols' })
 map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
-map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next listed buffer' })
-map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Previous listed buffer' })
+-- Built-in buffer motions already accept counts (2]b, 2[b).
+if vim.tbl_isempty(vim.fn.maparg(']b', 'n', false, true)) then
+  map('n', ']b', function() vim.cmd.bnext({ count = vim.v.count1 }) end, { desc = 'Next listed buffer' })
+end
+if vim.tbl_isempty(vim.fn.maparg('[b', 'n', false, true)) then
+  map('n', '[b', function() vim.cmd.bprevious({ count = vim.v.count1 }) end, { desc = 'Previous listed buffer' })
+end
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = 'Search help' })
 
 -- Let an open popup handle Escape and scrolling first.

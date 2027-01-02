@@ -141,6 +141,7 @@ local descriptions = {
   ['Next end of word'] = 'Word end', ['cnext'] = 'Next quickfix', ['cprevious'] = 'Prev quickfix',
   [':cnext'] = 'Next quickfix', [':cprevious'] = 'Prev quickfix',
   ['Next listed buffer'] = 'Next buffer', ['Previous listed buffer'] = 'Prev buffer',
+  [':bnext'] = 'Next buffer', [':bprevious'] = 'Prev buffer',
   ['Next end of WORD'] = 'WORD end', ['Move to next char'] = 'Find char',
   ['Move to prev char'] = 'Find char back', ['Move before next char'] = 'Till char',
   ['Move before prev char'] = 'Till char back', ['Start of line (non ws)'] = 'Start of text',
