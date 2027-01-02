@@ -66,6 +66,27 @@ for _, key in ipairs({ 'A<CR>', 'o' }) do
   assert(vim.fn.getline(3) == '        work();', vim.inspect(api.nvim_buf_get_lines(0, 0, -1, false)))
 end
 
+-- Type actual closers before the containing function is complete. A wrong
+-- dedent here also poisons indentation of the following line.
+for _, case in ipairs({
+  { 'if true {<CR>return;<CR>}<CR>let x = 1;',
+    { '    if true {', '        return;', '    }', '    let x = 1;' } },
+  { 'let a = [<CR>1,<CR>2,<CR>];<CR>let x = 1;',
+    { '    let a = [', '        1,', '        2,', '    ];', '    let x = 1;' } },
+  { 'let a = call(<CR>1,<CR>2,<CR>);<CR>let x = 1;',
+    { '    let a = call(', '        1,', '        2,', '    );', '    let x = 1;' } },
+  { 'match val {<CR>Some(x) => {<CR>work(x);<CR>}<CR>None => {}<CR>}<CR>let x = 1;',
+    { '    match val {', '        Some(x) => {', '            work(x);', '        }',
+      '        None => {}', '    }', '    let x = 1;' } },
+}) do
+  set('rust', { '' }, 1)
+  press('ifn main() {<CR>' .. case[1] .. '<Esc>')
+  local expected = { 'fn main() {' }
+  vim.list_extend(expected, case[2])
+  local actual = api.nvim_buf_get_lines(0, 0, -1, false)
+  assert(vim.deep_equal(actual, expected), vim.inspect(actual))
+end
+
 -- Changing filetype must not retain another language's fallback.
 set('rust', { 'fn main() {', '' }, 2)
 vim.bo.filetype = 'text'
