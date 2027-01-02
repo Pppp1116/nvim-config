@@ -51,7 +51,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space cv (LLVM IR) | Validate current buffer with `llvm-as` |
 | Space uh | Toggle inferred type and parameter hints (enabled by default) |
 | Space cf | Format and save the current file |
-| Space xd / xq | Diagnostic popup / diagnostic list |
+| Space xd / xq | Current-line diagnostic popup (full compiler output when available) / diagnostic list |
 | Space xw | Toggle warning text, signs, and underlines in the editor. Warnings stay in the diagnostic list and popup. |
 | Space xt | Toggle all diagnostics, including inline messages, signs, underlines, and status bar counts |
 | ]d / [d | Next / previous diagnostic |
@@ -210,7 +210,7 @@ Ordinary files reopen at their last cursor position. Yanks briefly highlight the
 Start Neovim in your project directory. Blink completion appears as you type,
 with LSP, path, snippet and buffer sources. Rust prioritizes LSP and path results,
 then falls back to words from the current buffer when they have no results.
-The source column distinguishes LSP suggestions from paths or buffer words.
+The context column shows LSP module paths when supplied, or the source for non-LSP suggestions.
 `Ctrl+Space` opens completion manually. Snippet placeholders have a distinct
 highlight, and the statusline shows `SELECT` while a placeholder is selected.
 Backspace clears the selected placeholder and keeps you in Insert mode. Tab

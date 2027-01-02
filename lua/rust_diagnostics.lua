@@ -63,7 +63,7 @@ local function normalized(message)
   return vim.trim(message:gsub('`', ''):gsub('%s+', ' '))
 end
 
-local function equivalent(ra, rustc)
+function M.equivalent(ra, rustc)
   if ra.source ~= 'rust-analyzer' or rustc.source ~= 'rustc'
     or not ra.code or ra.code ~= rustc.code or ra.severity ~= rustc.severity
     or not (same_span(ra, rustc) or overlaps(ra, rustc)) then return false end
@@ -152,13 +152,13 @@ function M.compact(buf, diagnostics)
     if ra.source == 'rust-analyzer' and not hidden[ra] then
       local matches = {}
       for _, rustc in ipairs(by_line[ra.lnum]) do
-        if not hidden[rustc] and equivalent(ra, rustc) then matches[#matches + 1] = rustc end
+        if not hidden[rustc] and M.equivalent(ra, rustc) then matches[#matches + 1] = rustc end
       end
       if #matches == 1 then
         local duplicate = matches[1]
         local candidates = 0
         for _, other in ipairs(by_line[ra.lnum]) do
-          if not hidden[other] and equivalent(other, duplicate) then candidates = candidates + 1 end
+          if not hidden[other] and M.equivalent(other, duplicate) then candidates = candidates + 1 end
         end
         if candidates == 1 then hidden[duplicate] = true end
       end
