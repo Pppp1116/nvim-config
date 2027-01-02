@@ -33,6 +33,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space p / P | Paste from the system clipboard after / before the cursor |
 | Ctrl+Shift+V (Neovide) | Paste system clipboard in editor, command line or terminal |
 | Ctrl+Shift+C (Neovide, Visual) | Copy selected text to the system clipboard |
+| Ctrl+= / Ctrl+- / Ctrl+0 (Neovide) | Zoom in / out / reset the GUI scale |
+| F11 (Neovide) | Toggle fullscreen |
 | d / D / c / C / x | Delete or change without replacing your unnamed register; an explicit named register still works |
 | X | Cut the current line in Normal mode, or the selection in Visual mode |
 | p (Visual mode) | Paste over a selection without overwriting the copied text |

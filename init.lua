@@ -19,6 +19,7 @@ if vim.g.neovide then
   vim.g.neovide_position_animation_length = 0.06
   vim.g.neovide_cursor_animation_length = 0.05
   vim.g.neovide_cursor_short_animation_length = 0.015
+  vim.g.neovide_hide_mouse_when_typing = true
 end
 
 -- Keep swap files and persistent undo in Neovim's state directory.
@@ -737,6 +738,22 @@ map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
 map({ 'n', 'x' }, '<leader>P', '"+P', { desc = 'Paste before from system clipboard' })
+if vim.g.neovide then
+  -- Adjust GUI scale without changing the configured font or the buffer.
+  local modes = { 'n', 'i', 'x', 's', 'c', 't' }
+  local function zoom(delta)
+    local scale = tonumber(vim.g.neovide_scale_factor) or 1
+    vim.g.neovide_scale_factor = math.max(0.6, math.min(2.0, math.floor((scale + delta) * 100 + 0.5) / 100))
+  end
+  for _, key in ipairs({ '<C-=>', '<C-+>', '<C-S-=>' }) do
+    map(modes, key, function() zoom(0.1) end, { desc = 'Zoom Neovide in' })
+  end
+  map(modes, '<C-->', function() zoom(-0.1) end, { desc = 'Zoom Neovide out' })
+  map(modes, '<C-0>', function() vim.g.neovide_scale_factor = 1.0 end, { desc = 'Reset Neovide zoom' })
+  map(modes, '<F11>', function()
+    vim.g.neovide_fullscreen = not (vim.g.neovide_fullscreen == true or vim.g.neovide_fullscreen == 1)
+  end, { desc = 'Toggle Neovide fullscreen' })
+end
 if vim.g.neovide then
   -- Unlike Kitty, Neovide forwards these desktop shortcuts to the editor.
   -- Keep Ctrl+V for native block selection and the clipboard separate from Vim yanks.
