@@ -119,7 +119,9 @@ local function run()
     assert(vim.deep_equal(swap_files(), swaps), 'file preview created persistent swap')
   end
   vim.o.columns, vim.o.lines = 160, 48
-  local grep = open(' fg')
+  vim.cmd('Telescope live_grep')
+  wait_for(function() return vim.bo.filetype == 'TelescopePrompt' end, 'native grep did not open')
+  local grep = api.nvim_get_current_buf()
   assert(not state.get_selected_entry(), 'new grep inherited the previous file picker selection')
   -- An Enter before the new picker has results must not open a stale global
   -- entry, even if a delayed callback repopulates it.

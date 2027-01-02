@@ -79,7 +79,7 @@ local function run()
   end
   api.nvim_win_set_cursor(0, { 3, 2 })
   press('gri', 1, #prefix); history()
-  for _, key in ipairs({ ' fs', ' fw', ' fg' }) do
+  for _, key in ipairs({ ' fs', ' fw' }) do
     api.nvim_input(key)
     wait_for(function() return vim.bo.filetype == 'TelescopePrompt' end, key .. ' did not open')
     api.nvim_input('target')
@@ -90,6 +90,16 @@ local function run()
     press('<CR>', 1, #prefix)
     history()
   end
+  api.nvim_input(' fg')
+  local function grep() return require('snacks').picker.get({source='grep'})[1] end
+  wait_for(function() return grep() and vim.bo.filetype == 'snacks_picker_input' end, 'grep did not open')
+  api.nvim_input('target')
+  wait_for(function()
+    local p=grep()
+    local item=p and p:current()
+    return item and not item.grep_header and item.pos[1] == 1 and item.file == 'source.txt'
+  end, 'grouped grep did not find same-file location')
+  press('<CR>', 1, #prefix); history()
   -- Canceling a picker leaves the forward history intact.
   api.nvim_input(' fs')
   wait_for(function() return vim.bo.filetype == 'TelescopePrompt' end, 'picker did not open')

@@ -481,9 +481,11 @@ require('lazy').setup({
           auto_insert = false,
         } },
         menu = { min_width = 16, max_height = 8, border = 'rounded',
-          draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'source_name' } },
+          draw = { columns = { { 'label' }, { 'kind', gap = 1 }, { 'label_description' } },
             components = { label = { width = { max = 36 } }, kind = { width = { max = 10 } },
-              source_name = { width = { max = 7 } } } } },
+              label_description = { width = { max = 24 }, text = function(ctx)
+                return ctx.source_id == 'lsp' and ctx.label_description or ctx.source_name
+              end } } } },
         documentation = { auto_show = false, auto_show_delay_ms = 300,
           window = { max_width = 60, max_height = 12, border = 'rounded' } },
         ghost_text = { enabled = false },
@@ -797,11 +799,11 @@ map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current b
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader>fe', '<cmd>Oil<cr>', { desc = 'Browse files' })
 map('n', '<leader>ff', '<cmd>Telescope find_files<cr>', { desc = 'Find files' })
-map('n', '<leader>fg', '<cmd>Telescope live_grep<cr>', { desc = 'Search project text' })
+map('n', '<leader>fg', function() require('grouped_grep').open() end, { desc = 'Search project text' })
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = 'Find open buffers' })
 map('n', '<leader>bd', function() require('workflows').close_file() end, { desc = 'Close file, keep splits' })
 map('n', '<leader>fw', function() require('workspace_symbols').search() end, { desc = 'Find workspace symbols' })
-map('n', '<leader>f.', '<cmd>Telescope resume<cr>', { desc = 'Resume search' })
+map('n', '<leader>f.', function() require('grouped_grep').resume() end, { desc = 'Resume search' })
 -- Built-in buffer motions already accept counts (2]b, 2[b).
 if vim.tbl_isempty(vim.fn.maparg(']b', 'n', false, true)) then
   map('n', ']b', function() vim.cmd.bnext({ count = vim.v.count1 }) end, { desc = 'Next listed buffer' })

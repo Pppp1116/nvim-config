@@ -149,12 +149,16 @@ def run(seed, steps):
                         # Unique ASCII identifier preceded by a multibyte character.
                         query = f"needle{index} seed{seed}"
                         editor.keys(" fg")
-                    editor.wait("vim.bo.filetype == 'TelescopePrompt'")
-                    editor.keys(query)
-                    editor.wait("(function() local s=require('telescope.actions.state'); local e=s.get_selected_entry(); local p=s.get_current_picker(vim.api.nvim_get_current_buf()); return e and p and p.manager and p.manager:find_entry(e) and (e.path or e.filename):find(args[1],1,true) end)()", target.name)
                     if operation == "grep":
-                        editor.wait("(function() local s=require('telescope.actions.state'); local e=s.get_selected_entry(); local p=s.get_current_picker(vim.api.nvim_get_current_buf()); return e and p and p.manager and p.manager:find_entry(e) and e.lnum == 2 and e.col == 8 end)()")
-                    entry = editor.lua("local e=require('telescope.actions.state').get_selected_entry(); return {e.path or e.filename, e.lnum or 0, e.col or 0}")
+                        editor.wait("vim.bo.filetype == 'snacks_picker_input'")
+                        editor.keys(query)
+                        editor.wait("(function() local p=require('snacks').picker.get({source='grep'})[1];local e=p and p:current();return e and not e.grep_header and e.file:find(args[1],1,true) and e.pos[1]==2 and e.pos[2]==7 end)()",target.name)
+                        entry = editor.lua("local e=require('snacks').picker.get({source='grep'})[1]:current(); return {e.file,e.pos[1],e.pos[2]}")
+                    else:
+                        editor.wait("vim.bo.filetype == 'TelescopePrompt'")
+                        editor.keys(query)
+                        editor.wait("(function() local s=require('telescope.actions.state'); local e=s.get_selected_entry(); local p=s.get_current_picker(vim.api.nvim_get_current_buf()); return e and p and p.manager and p.manager:find_entry(e) and (e.path or e.filename):find(args[1],1,true) end)()", target.name)
+                        entry = editor.lua("local e=require('telescope.actions.state').get_selected_entry(); return {e.path or e.filename, e.lnum or 0, e.col or 0}")
                     editor.keys("<CR>")
                     editor.wait("vim.api.nvim_buf_get_name(0) == args[1] and vim.api.nvim_get_mode().mode == 'n'", str(target))
                     if operation == "grep":

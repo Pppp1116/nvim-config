@@ -20,8 +20,9 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space rn (Oil) | Stage a rename for the selected file or folder |
 | `jk` (Oil) | Review and save pending filesystem edits |
 | Space ff | Find files by name |
-| Space fg / fb | Search project / switch buffers |
-| Space f. | Resume the previous Telescope search |
+| Space fg / fb | Search project text grouped by file / switch buffers |
+| Space fg Enter | Jump to a match or expand/collapse its file header (all groups start open) |
+| Space f. | Resume the previous grouped grep or Telescope search |
 | ]b / [b | Next / previous listed buffer (native; counts such as 2]b work) |
 | Space w | Save all modified files |
 | Ctrl+S | Save the current buffer. In Oil, review pending file operations. |

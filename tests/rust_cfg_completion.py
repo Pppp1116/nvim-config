@@ -58,6 +58,7 @@ def server():
                 if line == source:
                     result = [{
                         "label": label,
+                        "labelDetails": {"description": "crate::fixture", "detail": ""},
                         "filterText": lookup,
                         "kind": 14 if source.startswith("#") else 3,
                         "insertTextFormat": 1 if lookup == "plain_function" else 2,
@@ -147,6 +148,13 @@ with tempfile.TemporaryDirectory(prefix="nvim-cfg-") as home:
                   end
                   return false
                 end), 'fixture completion missing: '..lookup)
+                local menu = require('blink.cmp.completion.windows.menu')
+                assert(vim.wait(3000, function() return menu.win:is_open() end), 'completion menu did not open')
+                local lines = table.concat(vim.api.nvim_buf_get_lines(menu.win:get_buf(),0,-1,false), string.char(10))
+                assert(lines:find('crate::fixture',1,true) and not lines:find('LSP',1,true), lines)
+                local component = require('blink.cmp.config').completion.menu.draw.components.label_description
+                assert(component.text({source_id='buffer',source_name='Buffer'}) == 'Buffer')
+                assert(component.text({source_id='lsp',source_name='LSP',label_description=''}) == '')
                 local accepted = false
                 assert(cmp.accept({index=index,callback=function() accepted=true end}))
                 assert(vim.wait(3000,function() return accepted end))

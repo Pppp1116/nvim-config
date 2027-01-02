@@ -119,7 +119,7 @@ vim.api.nvim_exec_autocmds('LspAttach', {
         pump(guest)
         command(guest, f"call writefile([expand('%:p')],'{result}')")
         assert result.read_text().splitlines() == [str(source)]
-        guest.send("\t")
+        guest.send("\x1b[105;5u")  # extended Ctrl-I, distinct from Tab
         pump(guest)
         command(guest, f"call writefile([expand('%:p'),string(&readonly)],'{result}')")
         assert result.read_text().splitlines() == [str(target), "1"]
