@@ -30,8 +30,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | q{register}, q, @register | Start recording a macro, stop recording, replay |
 | `:normal` / `:normal!` | Execute Normal-mode commands with / without mappings; accepts a line range |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
-| Space p / P | Paste from the system clipboard after / before the cursor; Visual paste preserves internal copied text |
-| Ctrl+Shift+V (Neovide) | Paste system clipboard in editor, command line or terminal |
+| Space p / P (terminal frontend) | Paste system clipboard after / before the cursor; Visual paste preserves internal copied text |
+| Ctrl+Shift+V (Neovide) | Paste system clipboard in editor, command line or terminal; Visual paste preserves internal copied text |
 | Ctrl+Shift+C (Neovide, Visual) | Copy selected text to the system clipboard |
 | Ctrl+= / Ctrl+- / Ctrl+0 (Neovide) | Zoom in / out / reset the GUI scale |
 | F11 (Neovide) | Toggle fullscreen |

@@ -742,10 +742,13 @@ end
 local function clipboard_preserved()
   return vim.fn.getreg('+') == '' and '<Ignore>' or '"+P'
 end
-map('n', '<leader>p', clipboard_after, { expr = true, desc = 'Paste from system clipboard' })
-map({ 'n', 'x' }, '<leader>P', clipboard_preserved, { expr = true, desc = 'Paste before from system clipboard' })
--- Visual P replaces the selection without clobbering the unnamed register.
-map('x', '<leader>p', clipboard_preserved, { expr = true, desc = 'Paste from system clipboard' })
+if not vim.g.neovide then
+  -- In the terminal frontend, explicitly select the clipboard when needed.
+  -- Visual P replaces the selection without clobbering the unnamed register.
+  map('n', '<leader>p', clipboard_after, { expr = true, desc = 'Paste from system clipboard' })
+  map({ 'n', 'x' }, '<leader>P', clipboard_preserved, { expr = true, desc = 'Paste before from system clipboard' })
+  map('x', '<leader>p', clipboard_preserved, { expr = true, desc = 'Paste from system clipboard' })
+end
 if vim.g.neovide then
   -- Adjust GUI scale without changing the configured font or the buffer.
   local modes = { 'n', 'i', 'x', 's', 'c', 't' }
