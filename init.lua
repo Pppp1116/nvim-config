@@ -14,6 +14,11 @@ vim.opt.clipboard = ''
 -- Neovide uses the same editor configuration, with a GUI font matching Kitty.
 if vim.g.neovide then
   vim.o.guifont = 'Hack,IosevkaTerm_Nerd_Font_Mono:h12'
+  -- Shorter transitions keep the GUI smooth without waiting for it to settle.
+  vim.g.neovide_scroll_animation_length = 0.08
+  vim.g.neovide_position_animation_length = 0.06
+  vim.g.neovide_cursor_animation_length = 0.05
+  vim.g.neovide_cursor_short_animation_length = 0.015
 end
 
 -- Keep swap files and persistent undo in Neovim's state directory.
@@ -694,12 +699,15 @@ map('ca', 'term', function()
 end, { expr = true, desc = 'Open or reuse the Fish terminal for :term' })
 map('t', 'jk', '<C-\\><C-n>', { desc = 'Enter terminal Normal mode' })
 map('t', 'jj', 'jj', { remap = false, desc = 'Send jj to terminal immediately' })
+local function paste_terminal_register(register)
+  local text = vim.fn.getreg(register)
+  -- Terminal programs can treat raw newlines as Enter if bracketed paste is off.
+  text = text:gsub('[\r\n]+$', ''):gsub('\r\n', '\n'):gsub('[\r\n]', ' ')
+  if text ~= '' then vim.api.nvim_paste(text, false, -1) end
+end
 for register in ('"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-.*+:%#/_'):gmatch('.') do
   map('t', '<C-\\>r' .. register, function()
-    local text = vim.fn.getreg(register)
-    -- Terminal programs can treat raw newlines as Enter if bracketed paste is off.
-    text = text:gsub('[\r\n]+$', ''):gsub('\r\n', '\n'):gsub('[\r\n]', ' ')
-    if text ~= '' then vim.api.nvim_paste(text, false, -1) end
+    paste_terminal_register(register)
   end, { desc = 'Paste terminal register ' .. register })
 end
 
@@ -729,6 +737,34 @@ map({ 'n', 'x' }, '<leader>y', '"+y', { desc = 'Yank to system clipboard' })
 map('n', '<leader>Y', '"+yy', { desc = 'Yank line to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', '"+p', { desc = 'Paste from system clipboard' })
 map({ 'n', 'x' }, '<leader>P', '"+P', { desc = 'Paste before from system clipboard' })
+if vim.g.neovide then
+  -- Unlike Kitty, Neovide forwards these desktop shortcuts to the editor.
+  -- Keep Ctrl+V for native block selection and the clipboard separate from Vim yanks.
+  map('n', '<C-S-v>', function()
+    return vim.fn.getreg('+') == '' and '<Ignore>' or '"+p'
+  end, { expr = true, desc = 'Paste from system clipboard' })
+  map('x', '<C-S-v>', function()
+    return vim.fn.getreg('+') == '' and '<Ignore>' or '"+P'
+  end, { expr = true, desc = 'Paste from system clipboard' })
+  map('x', '<C-S-c>', '"+y', { desc = 'Yank to system clipboard' })
+  map('s', '<C-S-v>', function()
+    if vim.fn.getreg('+') == '' then return '<Ignore>' end
+    -- Replace a snippet placeholder without ending snippet navigation.
+    if vim.snippet.active() then return '<C-g>"_c<C-r><C-o>+' end
+    return '<C-g>"+P'
+  end, { expr = true, desc = 'Paste from system clipboard' })
+  map('i', '<C-S-v>', function()
+    local text = vim.fn.getreg('+')
+    if text ~= '' then vim.api.nvim_paste(text, true, -1) end
+  end, { desc = 'Paste from system clipboard' })
+  map('c', '<C-S-v>', function()
+    -- As with native UI paste, only the first line belongs in the command line.
+    local text = vim.fn.getreg('+'):match('^[^\r\n]*')
+    local cmd, pos = vim.fn.getcmdline(), vim.fn.getcmdpos()
+    vim.fn.setcmdline(cmd:sub(1, pos - 1) .. text .. cmd:sub(pos), pos + #text)
+  end, { desc = 'Paste from system clipboard' })
+  map('t', '<C-S-v>', function() paste_terminal_register('+') end, { desc = 'Paste from system clipboard' })
+end
 map({ 'n', 'i', 'x', 's' }, '<C-s>', '<cmd>update<cr>', { desc = 'Save current buffer' })
 map('n', '<leader>w', function() require('workflows').save_all() end, { desc = 'Save all named modified buffers' })
 map('n', '<leader>fe', '<cmd>Oil<cr>', { desc = 'Browse files' })

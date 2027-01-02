@@ -31,6 +31,8 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | `:normal` / `:normal!` | Execute Normal-mode commands with / without mappings; accepts a line range |
 | Space y or Space Y | Copy a motion or selection, or the current line, to the system clipboard |
 | Space p / P | Paste from the system clipboard after / before the cursor |
+| Ctrl+Shift+V (Neovide) | Paste system clipboard in editor, command line or terminal |
+| Ctrl+Shift+C (Neovide, Visual) | Copy selected text to the system clipboard |
 | d / D / c / C / x | Delete or change without replacing your unnamed register; an explicit named register still works |
 | X | Cut the current line in Normal mode, or the selection in Visual mode |
 | p (Visual mode) | Paste over a selection without overwriting the copied text |
@@ -187,6 +189,7 @@ In Terminal mode, press Ctrl+\, then r, then a register name to paste it at the
 prompt. Use `"` for the unnamed register or `+` / `*` to explicitly paste from
 the system clipboard. Register paste joins multiple lines with spaces and
 omits trailing line breaks, so the shell waits for you to press Enter.
+In Neovide, Ctrl+Shift+V uses the same safe terminal paste behavior.
 Ctrl+R and subsequent search characters reach the terminal without a register-mapping delay.
 
 Ordinary files reopen at their last cursor position. Yanks briefly highlight the copied text.
