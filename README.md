@@ -14,7 +14,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 
 | Key | Action |
 | --- | --- |
-| Space Space | Smart file picker (open, recent, and current-directory files) |
+| Space Space | Searchable project tree, reveals current file; smart file search fallback if fd is missing |
 | Space fp | Switch projects from ~/Desktop/Projects (project discovery requires fd or fdfind) |
 | Space fe | Oil file browser with file-type and named-folder icons (`-` goes to parent inside Oil) |
 | Space rn (Oil) | Stage a rename for the selected file or folder |
@@ -117,6 +117,16 @@ remain usable in every mode; only their menu entries are hidden.
 | af / if | Around a function call / inside its argument list |
 | an / in | Around / inside the next text object. Follow with an object key, as in `vina`. |
 | al / il | Around / inside the previous text object. Follow with an object key, as in `vila`. |
+
+Double Space opens a compact, searchable project tree with the current file and
+its path revealed. Up/Down moves the selection; Enter opens a file or expands
+and collapses a directory. Explicit folder choices are remembered for the
+session, including nested choices hidden by a collapsed ancestor. The current
+file's automatically opened branch follows navigation. Type to filter while
+keeping matching files in their folders; clearing the query restores browsing
+position. Install `fd` (`fd-find` on Fedora) for hierarchical search, otherwise
+the previous smart file picker is used. Space ff remains flat fuzzy search,
+and Space fe remains Oil for filesystem editing.
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
 Ctrl+O goes back through the session history of file switches

@@ -45,6 +45,7 @@ def run():
             editor.lua("vim.api.nvim_win_set_cursor(0, {2,0})")
             editor.lua("vim.api.nvim_buf_set_lines(0,0,1,false,{'unsaved source'})")
             editor.lua("_G.get_picker = function(source) return require('snacks').picker.get({source=source})[1] end")
+            editor.lua("_G.get_file_picker = function() return get_picker('explorer') or get_picker('smart') end")
             editor.lua("""
                 _G.editor_palette = function()
                   local result = { colors_name = vim.g.colors_name }
@@ -59,9 +60,9 @@ def run():
                 assert(original_palette.Normal.bg == 0x1b1d25 and original_palette['@keyword'].fg == 0x9cace7)
             """)
             editor.keys("  ")
-            editor.wait("get_picker('smart') ~= nil and #get_picker('smart'):items() >= 2")
+            editor.wait("get_file_picker() ~= nil and #get_file_picker():items() >= 2")
             editor.lua("""
-                local items = get_picker('smart'):items()
+                local items = get_file_picker():items()
                 local names = {}
                 for _, item in ipairs(items) do
                   names[vim.fn.fnamemodify(require('snacks').picker.util.path(item), ':p')] = true
@@ -70,7 +71,7 @@ def run():
                 assert(names[source] and names[target] and not names[other], vim.inspect(names))
             """, str(source), str(target), str(other))
             editor.keys("target")
-            editor.wait("get_picker('smart'):current() and get_picker('smart'):current().file:find('target.txt',1,true) ~= nil")
+            editor.wait("get_file_picker():current() and get_file_picker():current().file:find('target.txt',1,true) ~= nil")
             # File preview must not load a normal file or create its swap.
             editor.lua("assert(vim.fn.bufnr(...) == -1 or not vim.api.nvim_buf_is_loaded(vim.fn.bufnr(...)))", str(target))
             editor.keys("<CR>")
@@ -112,7 +113,7 @@ def run():
             if stderr:
                 print(stderr)
         assert not any(e in stderr for e in ("E5108:", "E5113:", "Error detected"))
-        print("Snacks smart selection, cwd scope, history, safe preview, Oil/Telescope and five project markers passed")
+        print("Snacks file selection, project scope, history, safe preview, Oil/Telescope and five project markers passed")
 
 
 if __name__ == "__main__":

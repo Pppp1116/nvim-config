@@ -135,6 +135,7 @@ require('lazy').setup({
         lualine_a = { { 'mode', fmt = require('snippet_display').format_mode } },
         lualine_b = {},
         lualine_c = { { 'filename', path = 0, fmt = function(value)
+          if vim.b.user_project_picker then return 'Project files' end
           if vim.bo.buftype == 'terminal' and vim.b.user_fish_terminal then
             local suffix = vim.bo.modified and ' [+]'
               or ((not vim.bo.modifiable or vim.bo.readonly) and ' [-]' or '')
@@ -143,12 +144,15 @@ require('lazy').setup({
           return value
         end } },
         lualine_x = {
-          { 'diagnostics', cond = function() return vim.diagnostic.is_enabled() end,
+          { 'diagnostics', cond = function() return not vim.b.user_project_picker and vim.diagnostic.is_enabled() end,
             sources = { require('rust_diagnostics').counts }, sections = { 'error', 'warn' },
             symbols = { error = 'E:', warn = 'W:' } },
         },
-        lualine_y = { { 'filetype', cond = function() return vim.o.columns >= 80 end } },
-        lualine_z = { 'location', 'progress' },
+        lualine_y = { { 'filetype', cond = function() return not vim.b.user_project_picker and vim.o.columns >= 80 end } },
+        lualine_z = {
+          { 'location', cond = function() return not vim.b.user_project_picker end },
+          { 'progress', cond = function() return not vim.b.user_project_picker end },
+        },
       },
       extensions = {
         { filetypes = { 'oil' }, sections = {
@@ -337,7 +341,7 @@ require('lazy').setup({
     } } },
     keys = {
       { '<leader><space>', function()
-        require('snacks').picker.smart({ filter = { cwd = true } })
+        require('project_picker').open()
       end, desc = 'Go to file' },
       { '<leader>fp', function()
         require('snacks').picker.projects({
