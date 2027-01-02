@@ -297,7 +297,7 @@ require('lazy').setup({
           local ok, query = pcall(vim.treesitter.query.get, lang, 'indents')
           if not ok or not query then return end
 
-          vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          require('context_indent').setup_buffer(event.buf)
           local undo = vim.b[event.buf].undo_indent
           vim.b[event.buf].undo_indent = (undo and undo .. ' | ' or '') .. 'setlocal indentexpr<'
         end,

@@ -207,7 +207,9 @@ without inserting text. Inside a snippet, select a suggestion explicitly if you
 want to accept it instead of advancing the placeholder. Shift+Tab goes back a
 placeholder. With no completion or snippet action, Tab moves through
 leading whitespace to the first character of code or reindents a blank line
-using the buffer's indentation settings. Tab inserts normally after reaching
+using the buffer's indentation settings. In incomplete code, the native filetype
+indenter is a fallback when Tree-sitter would incorrectly return column zero.
+Tab inserts normally after reaching
 the code. Use Ctrl+T and Ctrl+D to adjust indentation by hand. Right moves the
 cursor normally. Up and Down move the cursor when the completion menu is closed.
 Blink also completes commands and arguments in the `:` prompt.
