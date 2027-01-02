@@ -638,8 +638,8 @@ require('snippet_display').setup()
 -- Blink's Enter fallback expands manually typed empty brace blocks.
 map('i', '<CR>', require('brace_newline').enter, { expr = true, desc = 'Newline or expand empty brace block' })
 
--- Blink uses this mapping after completion and snippet navigation decline Tab.
-map('i', '<Tab>', function()
+-- Blink uses this after completion and snippet navigation decline Tab.
+local function indent_tab()
   if vim.fn.mode() ~= 'i' or vim.bo.buftype ~= '' or not vim.bo.modifiable then return '<Tab>' end
   local line = vim.api.nvim_get_current_line()
   local first = line:find('[^ \t]')
@@ -663,7 +663,19 @@ map('i', '<Tab>', function()
   end
   if line == indent then return '<End>' end
   return '<Home>' .. string.rep('<Del>', #line) .. indent:gsub('\t', '<C-v><Tab>')
-end, { expr = true, desc = 'Move to code or reindent a blank line' })
+end
+map('i', '<Tab>', indent_tab, { expr = true, desc = 'Move to code or reindent a blank line' })
+-- Bypass Blink when Normal-mode Tab explicitly requests indentation.
+map('i', '<Plug>(UserIndentTab)', indent_tab, { expr = true, desc = 'Apply Tab indentation' })
+map('n', '<Tab>', function()
+  if vim.bo.buftype ~= '' or not vim.bo.modifiable then return end
+  local first = vim.api.nvim_get_current_line():find('[^ \t]')
+  if first and vim.fn.col('.') < first then
+    vim.cmd.normal({ args = { '^' }, bang = true })
+  else
+    vim.api.nvim_feedkeys(vim.keycode('i<Plug>(UserIndentTab)<Esc>'), 'n', false)
+  end
+end, { desc = 'Apply Insert-mode Tab indentation' })
 
 local navigation = require('navigation_history')
 local browser_links = require('browser_links')
@@ -739,7 +751,6 @@ map('n', '<C-d>', function() popup.scroll('<C-d>') end, { desc = 'Scroll popup o
 map('n', '<C-u>', function() popup.scroll('<C-u>') end, { desc = 'Scroll popup or editor up' })
 
 -- Split navigation and management in Normal mode.
-map('n', '<C-i>', '<C-w>k', { desc = 'Focus upper split' })
 map('n', '<C-k>', '<C-w>j', { desc = 'Focus lower split' })
 map('n', '<C-j>', '<C-w>h', { desc = 'Focus left split' })
 map('n', '<C-l>', '<C-w>l', { desc = 'Focus right split' })

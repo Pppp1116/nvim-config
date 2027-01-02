@@ -37,7 +37,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Space bd | Close the current unmodified ordinary buffer, keeping its splits |
 | gd / grr / K | Open web link or go to definition / compact references picker / documentation |
 | Ctrl+O | Go back through file switches, definition and reference jumps |
-| Tab (Normal mode) | Go forward through file switches, definition and reference jumps |
+| Ctrl+I (Normal mode) | Go forward through file switches, definition and reference jumps |
 | gri / grt | Implementation / type definition |
 | Space fs / fw | Document / workspace symbols (compact workspace dropdown; `fr` reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action (searchable selector for ungrouped choices) |
@@ -55,6 +55,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Alt+Up / Alt+Down (Insert mode) | Close completion and move the cursor one line |
 | Ctrl+D / Ctrl+U | Scroll completion documentation down / up |
 | Tab (Insert mode) | Accept a completion, advance a snippet, or move to or apply indentation |
+| Tab (Normal mode) | Apply the same Tab indentation or move to the first non-whitespace character, without accepting completions or changing mode |
 | Ctrl+E | Dismiss completion |
 | Down / Up in Telescope | Next / previous result |
 | Ctrl+D / Ctrl+U in Telescope | Scroll the preview down / up |
@@ -68,7 +69,7 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | Backspace (Insert mode) | Delete the preceding character |
 | Enter | Indented newline, continue comments; expand an existing empty `{}` block in code; never accept a suggestion |
 | o / O | Open a line below / above without continuing a comment |
-| Ctrl+I / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
+| Ctrl+W k / Ctrl+K / Ctrl+J / Ctrl+L (Normal mode) | Focus the split above / below / left / right, including from Oil |
 | Space v / s | Split vertically / horizontally |
 | Space q / = | Close the current window / equalize split sizes |
 | `:term` | Open or reuse this window’s interactive Fish terminal |
@@ -115,11 +116,9 @@ remain usable in every mode; only their menu entries are hidden.
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
 Ctrl+O goes back through the session history of file switches
-and definition jumps, including jumps from terminal diagnostics. Normal-mode Tab goes forward. Oil and anonymous
+and definition jumps, including jumps from terminal diagnostics. Ctrl+I goes forward. Oil and anonymous
 buffers are not history destinations. In-file motions leave this history intact.
-A new file switch or definition jump clears its forward history. Ctrl+I requires a terminal that
-sends distinct key codes for Ctrl+I and Tab, such as Kitty with its keyboard
-protocol enabled by Neovim.
+A new file switch or definition jump clears its forward history. Ctrl+I requires a frontend that sends distinct key codes for Ctrl+I and Tab, such as Neovide or Kitty with its keyboard protocol enabled by Neovim.
 Structural motions and assignment objects use Tree-sitter captures in Rust, C,
 C++, Lua and Python. Type motions apply to Rust, C, C++ and Python.
 Lowercase letters target starts and uppercase letters target ends. Operator

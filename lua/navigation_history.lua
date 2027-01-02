@@ -349,8 +349,8 @@ function M.setup()
   local function back() traverse(history, forward) end
   local function next_location() traverse(forward, history) end
   vim.keymap.set('n', '<C-o>', back, { desc = 'Go back to previous file or definition origin' })
-  -- Keep Ctrl+I for split navigation; Tab remains a distinct forward binding.
-  vim.keymap.set('n', '<Tab>', next_location, { desc = 'Go forward in file and definition history' })
+  -- Ctrl+I and Tab are distinct when the frontend supports extended keys.
+  vim.keymap.set('n', '<C-i>', next_location, { desc = 'Go forward in file and definition history' })
 end
 
 return M

@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="window-terminal-") as directory:
         keys(e,"pwd<CR>")
         output(e,a,str(sub))
         assert alive(e,a,job_a) and "OWNED_A" in text(e,a)
-        # Native gd from terminal and Ctrl+O/Tab preserve the exact buffer.
+        # Native gd from terminal and Ctrl+O/Ctrl+I preserve the exact buffer.
         keys(e,f"printf '%s:%s:%s\\n' '{f}' 2 1<CR>")
         output(e,a,str(f)+":2:1")
         normal(e)
@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="window-terminal-") as directory:
         keys(e,"gd")
         poll(e,"vim.api.nvim_buf_get_name(0)==args[1] and vim.fn.line('.')==2",str(f))
         keys(e,"<C-o>");poll(e,"vim.api.nvim_get_current_buf()==args[1]",a)
-        keys(e,"<Tab>");poll(e,"vim.api.nvim_get_current_buf()==args[1]",source_buf)
+        keys(e,"<C-i>");poll(e,"vim.api.nvim_get_current_buf()==args[1]",source_buf)
         term(e,(a,job_a))
         source(e,g)
         # A distinct horizontal split gets B even while A is hidden:

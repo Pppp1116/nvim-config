@@ -37,7 +37,7 @@ assert(vim.deep_equal(api.nvim_win_get_cursor(0), { 2, 1 }))
 api.nvim_feedkeys(vim.keycode('<C-o>'), 'xt', false)
 assert(api.nvim_get_current_buf() == source_buf and vim.bo.modified)
 assert(api.nvim_buf_get_lines(0, 0, 1, false)[1] == 'edited!')
-api.nvim_feedkeys(vim.keycode('<Tab>'), 'xt', false)
+api.nvim_feedkeys(vim.fn.maparg('<C-i>', 'n', false, true).lhsraw, 'xt', false)
 assert(api.nvim_get_current_buf() == target and vim.bo[target].buflisted)
 assert(vim.deep_equal(api.nvim_win_get_cursor(0), { 2, 1 }))
 -- Leaving and returning to the same location also invalidates a request.

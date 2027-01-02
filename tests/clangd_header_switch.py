@@ -41,7 +41,7 @@ else:
             poll(editor, "vim.bo.modified")
             editor.keys("<C-o>")
             poll(editor, "vim.api.nvim_buf_get_name(0)==args[1] and vim.fn.line('.')==3", str(source))
-            editor.keys("<Tab>")
+            editor.keys("<C-i>")
             poll(editor, "vim.api.nvim_buf_get_name(0)==args[1] and vim.bo.modified", str(header))
             assert editor.lua("return vim.api.nvim_get_current_line()").endswith("// unsaved")
             editor.keys(" ch")

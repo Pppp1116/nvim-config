@@ -33,7 +33,7 @@ local object_order = rank({ 'a', 'F', '=', 'f', 'w', 'W', ')', ']', '}', '>', '"
 local visual_top = rank({ 'a', 'i', 'w', 'e', 'b', 'W', 'E', 'B', 'f', 't', 'F', 'T',
   '$', '<home>', '%', '{', '}', 'g', 'G', '[', ']', 's', 'p', 'X',
   '<c-n>', '<space>', '"', 'V', 'z' })
-local window_order = rank({ 'o', 'T', 'x', '+', '-', '_', '|', '<', '>', 'J', 'K', 'H', 'L' })
+local window_order = rank({ 'k', 'o', 'T', 'x', '+', '-', '_', '|', '<', '>', 'J', 'K', 'H', 'L' })
 local bracket_order = rank({ 'd', 'q', 'b', 'f', 'F', 'a', 'A', 't', 'T', 'r', 'R', 'i', 'I', 'l', 'L', 'D', 'e', 'E', 'n', 'N' })
 local z_order = rank({ 'z', 't', 'b', 'a', 'o', 'c', 'f', 'R', 'M', '=', 'g' })
 local g_order = rank({ 'd', 'r', 'c', 'g', 'v', 'i', 'f', 't', 'T', ';', ',', 'u', 'U', '~', 'n', 'N', 'e', 'w', 'x' })

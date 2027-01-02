@@ -27,7 +27,7 @@ local function request()
   return reply
 end
 local function traverse(from, to, keys, count, origin)
-  api.nvim_feedkeys(vim.keycode(tostring(count) .. keys), 'mx', false)
+  api.nvim_feedkeys(tostring(count) .. (keys == '<C-i>' and vim.fn.maparg('<C-i>', 'n', false, true).lhsraw or vim.keycode(keys)), 'mx', false)
   for _ = 1, count do
     local target
     repeat target = table.remove(from) until not target or not equal(target, origin)
@@ -62,7 +62,7 @@ local function run()
     elseif choice <= 8 then
       verify(traverse(back, forward, '<C-o>', math.random(1, 4), origin), trial)
     elseif choice == 9 then
-      verify(traverse(forward, back, '<Tab>', math.random(1, 4), origin), trial)
+      verify(traverse(forward, back, '<C-i>', math.random(1, 4), origin), trial)
     else
       local stale = request()
       local row = origin.row % 4 + 1

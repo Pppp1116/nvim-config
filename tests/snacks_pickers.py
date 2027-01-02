@@ -77,7 +77,7 @@ def run():
             editor.wait("vim.api.nvim_buf_get_name(0) == args[1] and vim.api.nvim_get_mode().mode == 'n'", str(target))
             editor.keys("<C-o>")
             editor.wait("vim.api.nvim_buf_get_name(0) == args[1] and vim.bo.modified and vim.api.nvim_get_current_line() == 'second'", str(source))
-            editor.keys("<Tab>")
+            editor.keys("<C-i>")
             editor.wait("vim.api.nvim_buf_get_name(0) == args[1]", str(target))
             editor.keys(" fe")
             editor.wait("vim.bo.filetype == 'oil' and vim.bo.modifiable and not vim.b.oil_rendering")
