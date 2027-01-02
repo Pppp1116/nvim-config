@@ -11,6 +11,11 @@ vim.opt.cursorline = true
 vim.opt.mouse = 'a'
 vim.opt.clipboard = ''
 
+-- Neovide uses the same editor configuration, with a GUI font matching Kitty.
+if vim.g.neovide then
+  vim.o.guifont = 'Hack,IosevkaTerm_Nerd_Font_Mono:h12'
+end
+
 -- Keep swap files and persistent undo in Neovim's state directory.
 vim.opt.swapfile = true
 -- Ask before editing a file with a swap owned by another live Nvim process.
@@ -191,7 +196,7 @@ require('lazy').setup({
   },
 
   -- Editing, syntax highlighting, and structural navigation.
-  { 'sphamba/smear-cursor.nvim', opts = { smear_insert_mode = false } },
+  { 'sphamba/smear-cursor.nvim', opts = { enabled = false, smear_insert_mode = false } },
   {
     'nvim-mini/mini.surround',
     version = false,
