@@ -40,9 +40,9 @@ Use `:RenderMarkdown toggle` to switch the rendering off or on.
 | p (Visual mode) | Paste over a selection without overwriting the copied text |
 | Space bd | Close the current unmodified ordinary buffer, keeping its splits |
 | gd / grr / K | Open web link or go to definition / compact references picker / documentation |
-| Ctrl+O | Go back through file switches, definition and reference jumps |
-| Ctrl+I (Normal mode) | Go forward through file switches, definition and reference jumps |
-| gri / grt | Implementation / type definition |
+| Ctrl+O | Go back through file switches, LSP jumps and search results |
+| Ctrl+I (Normal mode) | Go forward through file switches, LSP jumps and search results |
+| gri / grt | Implementation / type definition (single result jumps directly) |
 | Space fs / fw | Document / workspace symbols (compact workspace dropdown; `fr` reserved for project search and replace) |
 | Space rn / ra | Rename symbol / code action (searchable selector for ungrouped choices) |
 | Space rm / xe (Rust) | Expand Rust macro / explain Rust error |
@@ -120,9 +120,9 @@ remain usable in every mode; only their menu entries are hidden.
 
 Flash and bracket motions work in Normal, Visual and operator-pending modes.
 Ctrl+O goes back through the session history of file switches
-and definition jumps, including jumps from terminal diagnostics. Ctrl+I goes forward. Oil and anonymous
-buffers are not history destinations. In-file motions leave this history intact.
-A new file switch or definition jump clears its forward history. Ctrl+I requires a frontend that sends distinct key codes for Ctrl+I and Tab, such as Neovide or Kitty with its keyboard protocol enabled by Neovim.
+and LSP or search-result jumps, including same-file symbol and grep results and jumps from terminal diagnostics. Ctrl+I goes forward. Oil and anonymous
+buffers are not history destinations. Ordinary in-file motions leave this history intact.
+A new file switch or explicit location jump clears its forward history. Ctrl+I requires a frontend that sends distinct key codes for Ctrl+I and Tab, such as Neovide or Kitty with its keyboard protocol enabled by Neovim.
 Structural motions and assignment objects use Tree-sitter captures in Rust, C,
 C++, Lua and Python. Type motions apply to Rust, C, C++ and Python.
 Lowercase letters target starts and uppercase letters target ends. Operator

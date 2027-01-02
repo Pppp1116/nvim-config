@@ -81,7 +81,8 @@ end
 function M.request_locations(method, from, is_current, on_list)
   local position = vim.pos.cursor(from.buf, from.pos)
   local title = method == 'textDocument/typeDefinition' and 'Type definition'
-    or method == 'textDocument/references' and 'References' or 'Definition'
+    or method == 'textDocument/references' and 'References'
+    or method == 'textDocument/implementation' and 'Implementation' or 'Definition'
   local attempt = 0
   local function request()
     if not is_current() then return end
@@ -229,7 +230,7 @@ function M.references()
   end)
 end
 
-function M.record_reference_jump(from)
+function M.record_picker_jump(from)
   local to = location()
   if is_source(from.buf) and is_source(to.buf) and not same_place(from, to) then record(from) end
 end
